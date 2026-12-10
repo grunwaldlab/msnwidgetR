@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Interactive Minimum Spanning Network Widgets">
-<meta name="description" content="Build interactive minimum spanning networks from aligned FASTA, VCF, or distance-matrix data, with selectable sample metadata and network controls.">
-<meta property="og:description" content="Build interactive minimum spanning networks from aligned FASTA, VCF, or distance-matrix data, with selectable sample metadata and network controls.">
+<meta name="description" content="Build interactive minimum spanning networks from sequence, variant, pairwise distance, and population-genetic inputs, with selectable datasets, sample metadata, and network controls.">
+<meta property="og:description" content="Build interactive minimum spanning networks from sequence, variant, pairwise distance, and population-genetic inputs, with selectable datasets, sample metadata, and network controls.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -54,7 +54,7 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="the-msnwidgetr-r-package">The <code>msnwidgetR</code> R package<a class="anchor" aria-label="anchor" href="#the-msnwidgetr-r-package"></a>
 </h1></div>
-<p><code>msnwidgetR</code> creates interactive minimum spanning network (MSN) widgets from aligned FASTA, VCF, and pairwise distance data. Add sample metadata to explore network patterns by sample attributes, and include the widget in HTML reports.</p>
+<p><code>msnwidgetR</code> creates interactive minimum spanning network (MSN) widgets from FASTA, VCF, pairwise distances, aligned <code>DNAbin</code>, and population-genetic <code>genclone</code> inputs. Lists create selectable datasets; nested lists combine sources into disconnected components. Metadata can be matched to named inputs.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -63,31 +63,37 @@
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"grunwaldlab/msnwidgetR"</span>)</span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
+<h2 id="explore-a-published-dataset">Explore a published dataset<a class="anchor" aria-label="anchor" href="#explore-a-published-dataset"></a>
 </h2>
-<p>Create an interactive network from a small synthetic alignment:</p>
+<p>The first example uses 94 <em>Phytophthora rubi</em> isolates and 615 variant sites from the genotyping-by-sequencing (GBS) study by Tabima et al. (2018). Samples are colored by state.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">library</span>(msnwidgetR)</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>fasta <span class="ot">&lt;-</span> <span class="fu">paste</span>(<span class="fu">c</span>(</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="st">"&gt;sample_a"</span>, <span class="st">"ACGTACGT"</span>,</span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>  <span class="st">"&gt;sample_b"</span>, <span class="st">"ACGTTCGT"</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>  <span class="st">"&gt;sample_c"</span>, <span class="st">"TCGTTCGT"</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  <span class="st">"&gt;sample_d"</span>, <span class="st">"TCGTACGT"</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>), <span class="at">collapse =</span> <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>metadata <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>  <span class="at">id =</span> <span class="fu">c</span>(<span class="st">"sample_a"</span>, <span class="st">"sample_b"</span>, <span class="st">"sample_c"</span>, <span class="st">"sample_d"</span>),</span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a>  <span class="at">population =</span> <span class="fu">c</span>(<span class="st">"North"</span>, <span class="st">"North"</span>, <span class="st">"South"</span>, <span class="st">"South"</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>)</span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a></span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="fu">msnwidget</span>(</span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a>  <span class="at">name =</span> <span class="st">"Illustrative aligned samples"</span>,</span>
-<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a>  <span class="at">data =</span> fasta,</span>
-<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a>  <span class="at">kind =</span> <span class="st">"fasta"</span>,</span>
-<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a>  <span class="at">metadata =</span> metadata</span>
-<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a>)</span></code></pre></div>
-<p><img src="reference/figures/index-unnamed-chunk-2-1.png" alt="Example output of the msnwidgetR interactive network widget"></p>
-<p>This example uses synthetic data for illustration. It does not imply transmission, ancestry, or epidemiological relationships among real samples.</p>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>prubi_vcf <span class="ot">&lt;-</span> <span class="fu">system.file</span>(</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="st">"extdata"</span>, <span class="st">"prubi_gbs.vcf.gz"</span>, <span class="at">package =</span> <span class="st">"msnwidgetR"</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>)</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>prubi_metadata <span class="ot">&lt;-</span> <span class="fu">read.delim</span>(</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  <span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"population_data.gbs.txt"</span>, <span class="at">package =</span> <span class="st">"msnwidgetR"</span>),</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>  <span class="at">stringsAsFactors =</span> <span class="cn">FALSE</span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>)</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>prubi_metadata<span class="sc">$</span>color_by <span class="ot">&lt;-</span> <span class="st">"State"</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="fu">msnwidget</span>(</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a>  <span class="at">data =</span> prubi_vcf,</span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a>  <span class="at">metadata =</span> prubi_metadata,</span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a>  <span class="at">options =</span> <span class="fu">list</span>(</span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a>    <span class="at">distanceCutoff =</span> <span class="dv">10</span>,</span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a>    <span class="at">colorBy =</span> <span class="st">"State"</span>,</span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a>    <span class="at">measure =</span> <span class="fu">list</span>(</span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a>      <span class="at">mode =</span> <span class="st">"count"</span>,</span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a>      <span class="at">title =</span> <span class="st">"Different genotype calls"</span>,</span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a>      <span class="at">unit =</span> <span class="st">"genotype calls"</span></span>
+<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a>    )</span>
+<span id="cb2-24"><a href="#cb2-24" tabindex="-1"></a>  )</span>
+<span id="cb2-25"><a href="#cb2-25" tabindex="-1"></a>)</span></code></pre></div>
+<p><img src="reference/figures/index-unnamed-chunk-2-1.png" alt="Phytophthora rubi GBS minimum spanning network, colored by state" width="100%"></p>
+<p>Tabima, J. F., Coffey, M. D., Zasada, I. A., &amp; Grünwald, N. J. (2018). Populations of <em>Phytophthora rubi</em> show little differentiation and high rates of migration among states in the western United States. <em>Molecular Plant-Microbe Interactions</em>, 31, 614–622. <a href="https://doi.org/10.1094/MPMI-10-17-0258-R" class="external-link">doi:10.1094/MPMI-10-17-0258-R</a>.</p>
+<p>This view uses all 615 VCF records and the widget’s genotype-call distance; it does not reproduce the paper’s network based on <code><a href="https://grunwaldlab.github.io/poppr/reference/bitwise.dist.html" class="external-link">poppr::bitwise.dist</a></code>, which filters seven non-biallelic variants and includes tied edges. Edge weights count differing genotype calls, not mutations or allele-dosage distances. The source files and checksums are documented in <code>inst/extdata/README-prubi-gbs.md</code>.</p>
 <p><a href="articles/getting_started.html"><strong>Getting started: inputs, metadata, and options</strong></a></p>
 <p><a href="articles/examples.html"><strong>Browse more interactive examples</strong></a></p>
 </div>

@@ -1,8 +1,58 @@
 # Examples
 
-This gallery uses small synthetic inputs and the package’s bundled
-illustrative VCF. These examples demonstrate the R interface and do not
-represent a validated epidemiological dataset.
+The first example uses published *Phytophthora rubi*
+genotyping-by-sequencing data. The remaining examples demonstrate the R
+interface using small synthetic inputs and the package’s bundled
+illustrative VCF.
+
+## Published *P. rubi* GBS data
+
+This is the main real-data demo used by the JavaScript widget: 94
+isolates, 615 variant sites, and metadata recording each sample’s state.
+
+``` r
+
+prubi_vcf <- system.file("extdata", "prubi_gbs.vcf.gz", package = "msnwidgetR")
+prubi_metadata <- read.delim(
+  system.file("extdata", "population_data.gbs.txt", package = "msnwidgetR"),
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+prubi_metadata$color_by <- "State"
+
+msnwidget(
+  data = prubi_vcf,
+  metadata = prubi_metadata,
+  options = list(
+    distanceCutoff = 10,
+    colorBy = "State",
+    measure = list(
+      mode = "count",
+      title = "Different genotype calls",
+      unit = "genotype calls"
+    )
+  )
+)
+```
+
+Tabima, J. F., Coffey, M. D., Zasada, I. A., & Grünwald, N. J. (2018).
+Populations of *Phytophthora rubi* show little differentiation and high
+rates of migration among states in the western United States. *Molecular
+Plant-Microbe Interactions*, 31, 614–622.
+[doi:10.1094/MPMI-10-17-0258-R](https://doi.org/10.1094/MPMI-10-17-0258-R).
+
+The widget compares unordered genotype calls at jointly called sites,
+with pairwise deletion for missing calls. Count-mode edges represent
+differing genotype calls, not mutations, allele-dosage distances, or
+[`poppr::bitwise.dist`](https://grunwaldlab.github.io/poppr/reference/bitwise.dist.html).
+The original tutorial’s illustrated network filters seven non-biallelic
+variants, uses
+[`poppr::bitwise.dist`](https://grunwaldlab.github.io/poppr/reference/bitwise.dist.html),
+and includes tied edges. This demo uses all 615 variants and the
+widget’s default tie policy, so it demonstrates the published data
+rather than reproducing the paper’s figure. The byte-preserved source
+files and checksums are documented in
+`inst/extdata/README-prubi-gbs.md`.
 
 ## Aligned FASTA with metadata
 
@@ -25,12 +75,7 @@ metadata <- data.frame(
   collection_year = c(2021, 2022, 2023, 2024)
 )
 
-msnwidget(
-  name = "Synthetic FASTA example",
-  data = fasta,
-  kind = "fasta",
-  metadata = metadata
-)
+msnwidget(data = msn_fasta(fasta), metadata = metadata)
 ```
 
 The labels above are synthetic. A visual network or metadata association
@@ -75,12 +120,8 @@ vcf_preview <- c(
 )
 metadata <- metadata[match(selected_ids, metadata$sample_id), ]
 
-msnwidget(
-  name = "Illustrative VCF demo",
-  data = paste(vcf_preview, collapse = "\n"),
-  kind = "vcf",
-  metadata = metadata
-)
+msnwidget(data = msn_vcf(paste(vcf_preview, collapse = "\n")),
+          metadata = metadata)
 ```
 
 The VCF parser uses genotype calls. Interpret network weights according
@@ -105,14 +146,10 @@ distance <- matrix(
   )
 )
 
-msnwidget(data = list(
-  name = "Illustrative distance matrix",
-  distanceMatrix = list(
-    matrix = distance,
-    type = "distance",
-    title = "Illustrative distance",
-    unit = "arbitrary units"
-  )
+msnwidget(data = msn_matrix(
+  distance,
+  title = "Illustrative distance",
+  unit = "arbitrary units"
 ))
 ```
 
@@ -123,10 +160,11 @@ The base R `dist` representation can also be used directly:
 msnwidget(data = stats::as.dist(distance))
 ```
 
-## Switch between datasets
+## Selectable and combined inputs
 
-Use `datasets` when readers should choose among separate networks
-through the widget:
+Outer list elements are independently selectable. Names become selector
+labels and metadata is matched by those names, irrespective of list
+order:
 
 ``` r
 
@@ -135,16 +173,59 @@ fasta_metadata <- data.frame(
   population = c("North", "North", "South", "South")
 )
 
-msnwidget(datasets = list(
-  list(name = "FASTA", fasta = fasta, metadata = fasta_metadata),
-  list(name = "Distance matrix", distanceMatrix = distance)
+msnwidget(
+  data = list(FASTA = msn_fasta(fasta), Distances = distance),
+  metadata = list(Distances = NULL, FASTA = fasta_metadata)
+)
+```
+
+A nested list is one combined view made of disconnected components:
+
+``` r
+
+msnwidget(data = list(
+  "FASTA sources" = list(
+    msn_fasta(">source-a\nACGT"),
+    msn_fasta(">source-b\nACGA")
+  )
 ))
 ```
 
-By contrast, a list passed as `data` represents inputs combined into one
-dataset with disconnected components. This is useful when combining
-sources that should be viewed together, but is not a substitute for
-selectable datasets.
+## Population-genetic data
+
+[`poppr::monpop`](https://grunwaldlab.github.io/poppr/reference/monpop.html)
+is a published microsatellite dataset for *Monilinia fructicola*. This
+example uses all 694 isolates and the default allelic-dissimilarity
+metric:
+
+``` r
+
+library(poppr)
+data(monpop, package = "poppr")
+msnwidget(data = monpop)
+```
+
+To request Bruvo distance, supply repeat lengths named for all 13 loci:
+
+``` r
+
+replen <- c(
+  CHMFc4 = 7, CHMFc5 = 2, CHMFc12 = 4, SEA = 4, SED = 4,
+  SEE = 2, SEG = 6, SEI = 3, SEL = 4, SEN = 2,
+  SEP = 4, SEQ = 2, SER = 4
+)
+msnwidget(data = msn_genclone(monpop, method = "bruvo", replen = replen))
+```
+
+The default direct `genclone` conversion is allelic dissimilarity. Bruvo
+must be selected explicitly with repeat lengths. See Everhart & Scherm
+(2015) for the dataset and the `poppr` documentation for metric
+assumptions.
+
+Reference: SE Everhart and H Scherm (2015). Fine-scale genetic structure
+of *Monilinia fructicola* during brown rot epidemics within individual
+peach tree canopies. *Phytopathology* 105:542–549.
+<https://doi.org/10.1094/PHYTO-03-14-0088-R>
 
 ## Further reading
 

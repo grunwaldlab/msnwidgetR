@@ -27,9 +27,7 @@ metadata <- data.frame(
 )
 
 msnwidget(
-  name = "Illustrative aligned samples",
-  data = fasta,
-  kind = "fasta",
+  data = msn_fasta(fasta),
   metadata = metadata
 )
 ```
@@ -39,7 +37,9 @@ The network is not evidence of transmission or ancestry. A widget can
 also be created without initial data using
 [`msnwidget()`](https://grunwaldlab.github.io/msnwidgetR/reference/msnwidget.md);
 the user can then load a supported file through the widget’s data
-controls.
+controls. Widgets fill the available width and default to `70vh` height
+in rendered HTML. In RStudio’s Viewer, they fill the preview window
+without padding.
 
 ## Attach metadata
 
@@ -100,9 +100,7 @@ vcf_preview <- c(
 vcf_metadata <- vcf_metadata[match(selected_ids, vcf_metadata$sample_id), ]
 
 msnwidget(
-  name = "Illustrative VCF demo",
-  data = paste(vcf_preview, collapse = "\n"),
-  kind = "vcf",
+  data = msn_vcf(paste(vcf_preview, collapse = "\n")),
   metadata = vcf_metadata
 )
 ```
@@ -117,8 +115,9 @@ color/subset controls; it is not itself a sample attribute to plot.
 The wrapper accepts named numeric distance matrices and base R `dist`
 objects. These inputs are passed through as distances without
 normalization; integer values do not automatically mean mutation counts.
-Supply a title and unit in a dataset descriptor when they would help
-readers interpret the values.
+Supply a title and unit in a
+[`msn_matrix()`](https://grunwaldlab.github.io/msnwidgetR/reference/msn_matrix.md)
+input when they would help readers interpret the values.
 
 ``` r
 
@@ -140,14 +139,10 @@ For a labeled distance matrix with explicit annotations:
 
 ``` r
 
-msnwidget(data = list(
-  name = "Example distance matrix",
-  distanceMatrix = list(
-    matrix = distance,
-    type = "distance",
-    title = "Illustrative distance",
-    unit = "arbitrary units"
-  )
+msnwidget(data = msn_matrix(
+  distance,
+  title = "Illustrative distance",
+  unit = "arbitrary units"
 ))
 ```
 
@@ -166,9 +161,10 @@ labels are preserved when present; if labels are missing, deterministic
 IDs (`"1"`, `"2"`, and so on) are generated. These values are not
 automatically interpreted as mutation counts or scaled to proportions.
 
-Similarity data should be declared explicitly using a dataset
-descriptor. The similarity matrix must use values from 0 to 1 and have a
-diagonal of 1:
+Similarity data should be declared explicitly using
+[`msn_matrix()`](https://grunwaldlab.github.io/msnwidgetR/reference/msn_matrix.md).
+The similarity matrix must use values from 0 to 1 and have a diagonal of
+1:
 
 ``` r
 
@@ -182,14 +178,11 @@ similarity <- matrix(
   )
 )
 
-msnwidget(data = list(
-  name = "Illustrative similarity matrix",
-  distanceMatrix = list(
-    matrix = similarity,
-    type = "similarity",
-    title = "Illustrative pairwise similarity",
-    unit = "fraction"
-  )
+msnwidget(data = msn_matrix(
+  similarity,
+  type = "similarity",
+  title = "Illustrative pairwise similarity",
+  unit = "fraction"
 ))
 ```
 
@@ -208,24 +201,95 @@ Sample names are preserved as IDs and cannot contain whitespace or
 control characters. The adapter does not pad, align, or infer missing
 symbols.
 
-## Multiple inputs
+## Multiple selectable inputs and combined sources
 
-Use `datasets` to populate independently selectable datasets in the
-widget. Each item is a dataset descriptor:
+A plain list passed to `data` creates independently selectable views.
+The list names are the display labels. A nested plain list creates one
+combined view with disconnected components:
 
 ``` r
 
-msnwidget(datasets = list(
-  list(name = "Alignment", fasta = fasta, metadata = metadata),
-  list(name = "Distance matrix", distanceMatrix = distance)
+msnwidget(
+  data = list(
+    Alignment = msn_fasta(fasta),
+    Distances = distance
+  ),
+  metadata = list(
+    Distances = data.frame(id = c("sample-a", "sample-b", "sample-c"),
+                           group = c("A", "A", "B")),
+    Alignment = metadata
+  )
+)
+```
+
+Metadata names match outer data names, so its list can be in any order.
+Missing metadata keys mean no metadata for that view. Unnamed input
+lists instead pair with an equally long unnamed metadata list by
+position.
+
+Nested input lists are the only way to request a combined view:
+
+``` r
+
+msnwidget(data = list(
+  "Combined isolates" = list(
+    msn_fasta(">source-a\nACGT"),
+    msn_fasta(">source-b\nACGA")
+  )
 ))
 ```
 
-This differs from a list passed to `data`: a collection supplied as
-`data` combines its sources into one network with disconnected
-components. Choose `datasets` when readers should switch among datasets;
-choose combined input when the sources should appear together. Do not
-supply `data` and `datasets` at the same time.
+The combined sources appear in one view as disconnected components. The
+widget does not infer distances between samples from different sources.
+For combined inputs, metadata may be a single group table or a list of
+per-source tables in the same order as the nested inputs. Inner-list
+names do not label sources; their order determines source indexing and
+source-qualified sample IDs.
+
+## Population-genetic `genclone` input
+
+Objects from `poppr` can be wrapped in
+[`msn_genclone()`](https://grunwaldlab.github.io/msnwidgetR/reference/msn_genclone.md).
+The default metric is allelic dissimilarity, not a mutation count or
+Bruvo distance:
+
+``` r
+
+library(poppr)
+data(monpop, package = "poppr")
+
+msnwidget(data = monpop)
+```
+
+To use Bruvo distance, provide a repeat length for every locus. The
+values below are from the published `monpop` example:
+
+``` r
+
+monpop_replen <- c(
+  CHMFc4 = 7, CHMFc5 = 2, CHMFc12 = 4, SEA = 4, SED = 4,
+  SEE = 2, SEG = 6, SEI = 3, SEL = 4, SEN = 2,
+  SEP = 4, SEQ = 2, SER = 4
+)
+msnwidget(data = msn_genclone(
+  monpop,
+  method = "bruvo",
+  replen = monpop_replen
+))
+```
+
+`monpop` is a microsatellite dataset for *Monilinia fructicola* from
+Everhart & Scherm (2015), distributed by `poppr`; the examples use the
+complete dataset of 694 isolates. The resulting networks are larger than
+the synthetic examples above. For general input class behavior, the
+wrapper also accepts
+[`ape::DNAbin`](https://rdrr.io/pkg/ape/man/DNAbin.html), base `dist`,
+and numeric matrices.
+
+Reference: SE Everhart and H Scherm (2015). Fine-scale genetic structure
+of *Monilinia fructicola* during brown rot epidemics within individual
+peach tree canopies. *Phytopathology* 105:542–549.
+<https://doi.org/10.1094/PHYTO-03-14-0088-R>
 
 ## Initial options and saved reports
 
@@ -235,8 +299,7 @@ example, the sequence measure can be initialized in count mode:
 ``` r
 
 msnwidget(
-  data = fasta,
-  kind = "fasta",
+  data = msn_fasta(fasta),
   metadata = metadata,
   options = list(
     measure = list(mode = "count", title = "Different bases", unit = "bases")
@@ -250,13 +313,24 @@ called bases. Consult the [JavaScript
 repository](https://github.com/grunwaldlab/msnwidget) for detailed
 scientific conventions and the current control descriptions.
 
+The widget’s **Advanced** tab provides repulsion strength (`0–500`,
+default `180`) and maximum repulsion range (default **Unlimited**; the
+slider’s rightmost stop means Unlimited, and finite stops select
+`100–1000` layout units). **Refresh layout** creates a new arrangement
+of the current view without rebuilding the network. These visual layout
+settings are remembered independently for each selectable dataset while
+the widget is open. They do not change genetic distances, edge weights,
+or which samples/edges belong to the network. Finite range is measured
+in layout units rather than genetic- distance units or guaranteed screen
+pixels.
+
 Because the widget uses bundled JavaScript and CSS dependencies, it can
 be included in HTML reports and saved with
 [`htmlwidgets::saveWidget()`](https://rdrr.io/pkg/htmlwidgets/man/saveWidget.html):
 
 ``` r
 
-widget <- msnwidget(data = fasta, kind = "fasta", metadata = metadata)
+widget <- msnwidget(data = msn_fasta(fasta), metadata = metadata)
 htmlwidgets::saveWidget(widget, "network.html", selfcontained = TRUE)
 ```
 
