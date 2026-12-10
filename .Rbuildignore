@@ -2,3 +2,17 @@
 ^\.Rproj\.user$
 ^\.positai$
 ^\.claude$
+^_pkgdown\.yml$
+^docs$
+^\.github$
+^README\.Rmd$
+^README\.html$
+^README_files$
+^README\.knit\.md$
+^index\.Rmd$
+^index\.md$
+^index\.html$
+^index_files$
+^index\.knit\.md$
+^vignettes/articles$
+^vignettes/.quarto$
