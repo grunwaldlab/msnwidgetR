@@ -33,6 +33,17 @@ jobs:
           extra-packages: any::pkgdown, any::rmarkdown, any::webshot2, local::.
           needs: website
 
+      - name: Install Chrome for widget screenshots
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Configure Chrome for chromote
+        run: |
+          echo "CHROMOTE_CHROME=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+          "${{ steps.setup-chrome.outputs.chrome-path }}" --version
+
       - name: Render homepage source
         run: rmarkdown::render("index.Rmd", output_file = "index.md")
         shell: Rscript {0}
