@@ -5,6 +5,7 @@
 \title{Create an interactive minimum spanning network widget}
 \usage{
 msnwidget(
+  name = NULL,
   data = NULL,
   kind = NULL,
   metadata = NULL,
@@ -13,17 +14,17 @@ msnwidget(
 )
 }
 \arguments{
-\item{data}{A character string containing input text or a dataset object.
-The supported dataset fields are \code{fasta}, \code{vcf}, \code{compressedVcf},
-\code{compressedFormat}, and \code{distanceMatrix}. For a FASTA string, set
-\code{kind = "fasta"}.}
+\item{name}{Optional display name for the dataset shown in the widget.}
+
+\item{data}{Input text, a file path, a vector of paths, or a dataset object.
+Multiple paths are combined into one disconnected dataset.}
 
 \item{kind}{Input format for a character \code{data} value. Supported values are
 \code{"fasta"}, \code{"vcf"}, and \code{"matrix"}.}
 
-\item{metadata}{Optional sample metadata. Provide either a data frame with an
-\code{id} column, a list of row records with an \code{id} field, or the widget
-metadata structure \code{list(list(name, data, idColumn))}.}
+\item{metadata}{Optional data frame, metadata path, or named list of data
+frames/paths. ID columns are detected in JavaScript by matching cells to
+loaded sample IDs.}
 
 \item{options}{A list of widget options, such as network metric and
 algorithm.}

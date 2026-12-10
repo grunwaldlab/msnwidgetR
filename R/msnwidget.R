@@ -1,13 +1,9 @@
-#' Pipe
-#'
-#' @param x Arbitrary object
-#' @param y Arbitrary object
-#' @return An arbitrary object
-#' @export
+# Internal null-coalescing helper.
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
 #' Create an interactive minimum spanning network widget
 #'
+#' @param name Optional display name for the dataset shown in the widget.
 #' @param data Input text, a file path, a vector of paths, or a dataset object.
 #'   Multiple paths are combined into one disconnected dataset.
 #' @param kind Input format for a character `data` value. Supported values are
@@ -239,7 +235,7 @@ msnwidget <- function(name = NULL, data = NULL, kind = NULL, metadata = NULL, op
   if (any(vapply(records[-1L], function(set) !setequal(ids, vapply(set, `[[`, character(1), "id")), logical(1)))) {
     stop("FASTA alignments being concatenated must contain the same sample IDs.", call. = FALSE)
   }
-  by_id <- lapply(records, function(set) setNames(set, vapply(set, `[[`, character(1), "id")))
+  by_id <- lapply(records, function(set) stats::setNames(set, vapply(set, `[[`, character(1), "id")))
   paste(vapply(ids, function(id) {
     header <- by_id[[1L]][[id]]$header
     sequence <- paste(vapply(by_id, function(set) set[[id]]$sequence, character(1)), collapse = "")

@@ -3,6 +3,6 @@ dependencies:
     version: 0.0.0
     src: htmlwidgets/lib/msnwidget-0.0.0
     script:
-      - msnwidget.min.js
+      - msnwidget.umd.min.js
     stylesheet:
       - msnwidget.css

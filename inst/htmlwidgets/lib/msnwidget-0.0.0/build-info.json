@@ -1,0 +1,37 @@
+{
+  "package": "msnwidget",
+  "version": "0.0.0",
+  "nodeVersion": "22.17.1",
+  "viteVersion": "8.0.16",
+  "sourceRevision": "d8b8992b027833c48bb80026565e9d419566ef75",
+  "workingTreeChanges": true,
+  "sourceSha256": {
+    "index.html": "e61c5b8723c9273de973d1e36dab3d2bf0e930705c551e73b30794ad30d097ae",
+    "package.json": "1ba1b7eebdb1530f11610379c0cc912e90d7abcd3ecf3aa4aece892b5da6570a",
+    "package-lock.json": "d8c6feebd4706969e3a587a7d389456fbb02884a7e34a7fe5714d7000515e440",
+    "vite.config.js": "d5b56fbaa40515ab503605f6b637d3ff82324b5e4ca1af4e8475d868e198817d",
+    "scripts/write-build-info.js": "6499ccaaf304f2b4f569783c3070b6f70119f565247eb1cedd8c3d55fc25774b",
+    "src/assets/hero.png": "881ffbcaafc212e49addad08846a5b82761355fa20624253af3477ba33262c5c",
+    "src/assets/javascript.svg": "5c16f64d7e77fb23372f24dc8c93688209aaab1b1cf7a3d0a278ed2500ebdd4e",
+    "src/assets/vite.svg": "5be21acd42eb7b896e517f4e0f0f11eb5c5d9e54fbbcebe9453f033008fcca6f",
+    "src/counter.js": "7d33463e450a02dbec57ff6dc0f069ff26a57e294766292e15029d3a6d0e88f1",
+    "src/demo.css": "73286f230ac474f3754fb8e90eecbce11427772b73e3d4ea308cb933a4d6ea69",
+    "src/demo.js": "0b026b5649222673d8818791c30f4ab12cfd307d77d4245992d989ce257b9024",
+    "src/display.js": "35eff734edfd4e294e1fc56861f1ab1803a7ea6abfb67f08638ddc694106541b",
+    "src/exports.js": "d190e622d3bc0e5877ee7f1126b50173629f17cb3514da1565b26a7741071c23",
+    "src/index.js": "00aa69b522b141d046989d9ccaf6f2868d49b3f7a7b3c7cc01b3c79188705a93",
+    "src/network.js": "f1e6ee7f5190607171d2195a2fe43e74d9de67f474b831556923ffac92cfcf63",
+    "src/palette.js": "793cff6496cd23c1610f66334a76a11ac6946f03e46ff798557fda0170f09aca",
+    "src/parsers.js": "24b1c8dd83fc67e7cbace88b51e1ddf5b2d8ad61c5e6b525daa1ab8c5d19d5af",
+    "src/utils.js": "f2b347aa6ccc93ec4919f9d9a4420b04da23991a47fc1073ce1538ea389d290b",
+    "src/widget.css": "0403bbd794b0d28a36e655768a3141b49d78612e56a5643440cfe8bdb78254ad"
+  },
+  "outputSha256": {
+    "THIRD_PARTY_LICENSES.md": "0b18b90967000d3b6f27319a8126e19616a2c46487eaf4cb76f8f6b49714102c",
+    "msnwidget.css": "cb377a073d7093555feb7a789154329844cf9466a8fc53db1b710dd3d7553f2e",
+    "msnwidget.es.min.js": "0cdc0f015578d6702e162abee6e2eb1dc12fad5458e67d1297ac03acf3070485",
+    "msnwidget.iife.min.js": "ebb13e93b315e9883f8630809b9648bf0c3039c12a870c7e513f97fcf30bf32a",
+    "msnwidget.umd.min.cjs": "ee51d67fe3b008953372176d1687b21cd37735eea51006c4f6f3e602008bb18d",
+    "msnwidget.umd.min.js": "ee51d67fe3b008953372176d1687b21cd37735eea51006c4f6f3e602008bb18d"
+  }
+}
