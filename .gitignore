@@ -2,3 +2,13 @@
 .Rhistory
 .RData
 .Ruserdata
+.positai
+docs/
+README.html
+README_files/
+index.html
+index_files/
+vignettes/articles/*.html
+vignettes/articles/*_files/
+vignettes/articles/*.R
+vignettes/.quarto/
