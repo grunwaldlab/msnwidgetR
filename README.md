@@ -18,21 +18,44 @@ repository](https://github.com/grunwaldlab/msnwidget).
 
 ## Native R inputs
 
-In addition to text and file paths, `data` accepts base R `dist` objects
-and named numeric distance matrices. Matrix inputs must be nonempty,
-square, finite, nonnegative, exactly symmetric, and have a zero diagonal
-with matching unique, nonblank row and column names. If row and column
-names contain the same IDs in a different order, columns are reordered
-to match the rows. Unlabeled `dist` objects receive deterministic IDs
-(`"1"`, `"2"`, and so on); labeled objects preserve their sample IDs.
+`data` accepts one input or a list of independently selectable inputs.
+Names on an outer list label the choices; an unnamed list receives
+labels such as `Dataset 1`. A plain list nested as an outer element
+combines those sources in one view as disconnected components:
 
-If the optional `ape` package is installed, an already-aligned
-`ape::DNAbin` object can also be supplied. Its sequences must be named,
-nonempty, and equal width; names are preserved as sample IDs and cannot
-contain whitespace. The adapter does not align or pad sequences. See the
-[getting-started
+``` r
+msnwidget(data = list(
+  Spring = msn_fasta(">a\nACGT\n>b\nACGA"),
+  Autumn = msn_fasta(">c\nACGT\n>d\nACGA")
+))
+
+msnwidget(data = list(
+  Combined = list(msn_fasta(">a\nACGT"), msn_fasta(">b\nACGA")),
+  Separate = msn_fasta(">c\nACGT\n>d\nACGA")
+))
+```
+
+Metadata for named inputs is a named list matched by key, regardless of
+order:
+
+``` r
+msnwidget(
+  data = list(Spring = spring_fasta, Autumn = autumn_fasta),
+  metadata = list(Autumn = autumn_metadata, Spring = spring_metadata)
+)
+```
+
+Single numeric distance matrices and base `dist` objects are also
+accepted. Matrices must be named, square, finite, nonnegative, exactly
+symmetric, and have a zero diagonal. Use `msn_matrix()` for similarities
+or measure labels. With `ape` installed, aligned `ape::DNAbin` objects
+are supported.
+
+For `poppr::genclone`, `msnwidget(data = object)` computes allelic
+dissimilarity by default. Use `msn_genclone()` to request Bruvo distance
+with repeat lengths named for every locus. See the [getting-started
 guide](https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html)
-for examples, similarity-matrix descriptors, and metadata.
+for metadata, combined sources, and a small cited `monpop` example.
 
 ## Installation
 
@@ -65,9 +88,7 @@ metadata <- data.frame(
 )
 
 msnwidget(
-  name = "Illustrative aligned samples",
   data = fasta,
-  kind = "fasta",
   metadata = metadata
 )
 ```

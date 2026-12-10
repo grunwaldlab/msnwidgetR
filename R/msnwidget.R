@@ -1,228 +1,379 @@
-# Internal null-coalescing helper.
-`%||%` <- function(x, y) if (is.null(x)) y else x
+#' Create a typed FASTA input for [msnwidget()].
+#' @param text Inline FASTA text.
+#' @return A typed FASTA input.
+#' @export
+msn_fasta <- function(text) .new_msn_input("fasta", text)
+
+#' Create a typed VCF input for [msnwidget()].
+#' @param text Inline VCF text.
+#' @return A typed VCF input.
+#' @export
+msn_vcf <- function(text) .new_msn_input("vcf", text)
+
+#' Create a typed pairwise matrix input for [msnwidget()].
+#' @param x A named numeric matrix or base `dist`.
+#' @param type `"distance"` or `"similarity"`.
+#' @param title Optional measure title.
+#' @param unit Optional measure unit.
+#' @return A typed matrix input.
+#' @export
+msn_matrix <- function(x, type = c("distance", "similarity"), title = NULL, unit = NULL) {
+  type <- match.arg(type)
+  if (!is.matrix(x) && !inherits(x, "dist")) {
+    stop("`x` must be a numeric matrix or `dist` object.", call. = FALSE)
+  }
+  if (inherits(x, "dist") && type != "distance") {
+    stop("A `dist` object can only represent distance.", call. = FALSE)
+  }
+  .native_matrix_descriptor(x, type, title, unit)
+  structure(list(x = x, type = type, title = title, unit = unit),
+            class = "msn_matrix")
+}
+
+#' Create a typed `poppr::genclone` input for [msnwidget()].
+#' @param x A `genclone` object.
+#' @param method `"allelic_dissimilarity"` (default) or `"bruvo"`.
+#' @param replen Named repeat lengths, required for Bruvo distance.
+#' @param percent Divide allelic dissimilarity by ploidy times loci.
+#' @return A typed genclone input.
+#' @export
+msn_genclone <- function(x, method = c("allelic_dissimilarity", "bruvo"),
+                         replen = NULL, percent = FALSE) {
+  method <- match.arg(method)
+  if (!isS4(x) || !methods::is(x, "genclone")) {
+    stop("`x` must inherit from the S4 class `genclone`.", call. = FALSE)
+  }
+  if (!is.logical(percent) || length(percent) != 1L || is.na(percent)) {
+    stop("`percent` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (method == "bruvo") {
+    if (is.null(replen)) stop("`replen` is required for Bruvo distance.", call. = FALSE)
+    if (percent) stop("`percent` applies only to allelic dissimilarity.", call. = FALSE)
+    loci <- adegenet::locNames(x)
+    if (!is.numeric(replen) || is.null(names(replen)) || anyNA(replen) || any(!is.finite(replen)) ||
+        any(replen <= 0) || any(replen != floor(replen)) ||
+        anyDuplicated(names(replen)) ||
+        !setequal(names(replen), loci)) {
+      stop("`replen` must be positive integer lengths named for exactly these loci: ",
+           paste(loci, collapse = ", "), ".", call. = FALSE)
+    }
+  } else if (!is.null(replen)) {
+    stop("`replen` applies only to Bruvo distance.", call. = FALSE)
+  }
+  structure(list(x = x, method = method, replen = replen, percent = percent),
+            class = "msn_genclone")
+}
+
+.new_msn_input <- function(type, value) {
+  if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(value)) {
+    stop("Input text must be one nonempty character string.", call. = FALSE)
+  }
+  structure(list(value = value), class = paste0("msn_", type))
+}
 
 #' Create an interactive minimum spanning network widget
 #'
-#' Create an interactive minimum spanning network (MSN) widget from sequence,
-#' variant, or pairwise distance data. The widget is implemented by the
-#' JavaScript package
-#' [`msnwidget`](https://github.com/grunwaldlab/msnwidget) and can be displayed
-#' in RStudio, R Markdown, Quarto, or saved as an HTML document.
+#' `data` accepts one supported source or a list of selectable sources. A nested
+#' plain list is one selectable view containing disconnected sources. Outer
+#' list names label selectable views and associate metadata by name; unnamed
+#' lists use `Dataset 1`, `Dataset 2`, etc. See the
+#' [getting started guide](https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html).
 #'
-#' For a tutorial and runnable examples, see the
-#' [getting started guide](https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html)
-#' and [examples](https://grunwaldlab.github.io/msnwidgetR/articles/examples.html).
+#' Obvious scalar FASTA/VCF text is inferred by content; use `msn_fasta()` or
+#' `msn_vcf()` when input text is ambiguous or nested among other sources.
+#' Supported sources include FASTA/VCF text or paths, distance JSON paths,
+#' numeric distance matrices, `dist`, aligned `ape::DNAbin`, and typed inputs
+#' created by `msn_fasta()`, `msn_vcf()`, `msn_matrix()`, or `msn_genclone()`.
+#' A `genclone` is converted to allelic dissimilarity by default; wrap it in
+#' [msn_genclone()] to request Bruvo distance with named locus repeat lengths.
 #'
-#' @param name Optional display name for the dataset shown in the widget.
-#' @param data Input text, a file path, a vector of paths, a dataset object, a
-#'   named `dist`, a named numeric distance matrix, or an aligned `ape::DNAbin`.
-#'   Unlabeled `dist` objects use the IDs `"1"`, `"2"`, etc. Numeric matrices
-#'   must be named, square, symmetric distance matrices with zero diagonals.
-#'   Use a dataset descriptor with `distanceMatrix = list(matrix = x,
-#'   type = "similarity")` for similarity data or to attach matrix title/unit
-#'   annotations. Native distances are passed through without scaling.
-#'   Multiple paths are combined into one disconnected dataset.
-#' @param kind Input format for a character `data` value. Supported values are
-#'   `"fasta"`, `"vcf"`, and `"matrix"`. A compatible `"matrix"` or `"fasta"`
-#'   hint may also be used with native objects. For legacy matrix payloads, the
-#'   diagonal determines distance versus similarity when `type` is omitted.
-#' @param metadata Optional data frame, metadata path, or named list of data
-#'   frames/paths. ID columns are detected in JavaScript by matching cells to
-#'   loaded sample IDs. Metadata rows without matching samples may be reported
-#'   by the widget.
-#' @param options A list of widget options, such as network metric and
-#'   algorithm. The generic JavaScript widget also accepts
-#'   `measure = list(mode = "count", title = ..., unit = ...)` (or
-#'   `mode = "proportion"`) for FASTA/VCF sequence networks; this setting is
-#'   passed through unchanged. Consult the JavaScript package documentation for
-#'   supported options and their scientific interpretation.
-#' @param datasets Optional list of datasets. Each dataset is a named list with
-#'   a display `name`, one supported input field (`fasta`, `vcf`, or
-#'   `distanceMatrix`), and optional `metadata`. Native aligned `DNAbin`
-#'   objects may be supplied in `fasta`; `dist` or numeric matrices may be
-#'   supplied in `distanceMatrix`. Use this argument to provide multiple
-#'   selectable datasets in one widget.
-#'
-#' @return An `htmlwidget` containing the interactive MSN visualization. It can
-#'   be displayed in an interactive R session or embedded in HTML output.
-#'
+#' @param data One source or a plain list of selectable sources. A plain list
+#'   nested as an outer element combines those sources in one disconnected view.
+#' @param metadata One table/path for a single source, or a list corresponding
+#'   to the outer `data` list. Named data require named metadata matched by key;
+#'   unnamed data require an equally long unnamed metadata list.
+#' @param options Browser widget options passed to JavaScript.
+#' @return An `htmlwidget` containing the interactive MSN.
 #' @examples
-#' fasta <- c(">sample-a", "ACGT", ">sample-b", "ACGA")
-#' metadata <- data.frame(id = c("sample-a", "sample-b"), group = c("A", "B"))
-#' msnwidget(
-#'   data = paste(fasta, collapse = "\n"),
-#'   kind = "fasta",
-#'   metadata = metadata
-#' )
-#'
-#' # Native distance objects and alignments can be supplied directly:
-#' # msnwidget(data = stats::dist(named_features))
-#' # msnwidget(data = ape::read.dna("aligned.fasta", format = "fasta"))
-#'
+#' msnwidget(data = ">a\nACGT\n>b\nACGA")
+#' msnwidget(data = list(
+#'   One = msn_fasta(">a\nACGT\n>b\nACGA"),
+#'   Two = msn_vcf("##fileformat=VCFv4.2\n...")
+#' ))
 #' @export
-
-msnwidget <- function(name = NULL, data = NULL, kind = NULL, metadata = NULL, options = NULL, datasets = NULL) {
-  if (!is.null(datasets) && !is.null(data)) {
-    stop("Supply either `data` or `datasets`, not both.", call. = FALSE)
+msnwidget <- function(data = NULL, metadata = NULL, options = list()) {
+  if (!is.list(options) || is.data.frame(options) || isS4(options)) {
+    stop("`options` must be a plain list.", call. = FALSE)
   }
-
-  if (is.null(options)) {
-    options <- list()
-  } else if (!is.list(options) || is.data.frame(options)) {
-    stop("`options` must be a list.", call. = FALSE)
-  }
-  color_by_list <- character()
-  if (!is.null(datasets)) {
-    if (!is.list(datasets)) {
-      stop("`datasets` must be a list.", call. = FALSE)
+  groups <- .normalize_msn_input_groups(data)
+  group_metadata <- .match_msn_metadata(metadata, groups)
+  color_fields <- character()
+  datasets <- lapply(seq_along(groups), function(i) {
+    group <- groups[[i]]
+    metadata_i <- group_metadata[[i]]
+    if (group$combined) {
+      parts <- lapply(seq_along(group$inputs), function(j) {
+        input <- .normalize_msn_leaf(group$inputs[[j]], paste0(group$path, "[[", j, "]]"))
+        if (!is.null(metadata_i$parts[[j]])) input$metadata <- metadata_i$parts[[j]]
+        extracted_part <- .extract_msn_color_by(input$metadata)
+        input$metadata <- extracted_part$metadata
+        color_fields <<- unique(c(color_fields, extracted_part$fields))
+        input
+      })
+      result <- list(name = group$name, datasets = parts)
+      if (!is.null(metadata_i$group)) result$metadata <- metadata_i$group
+    } else {
+      result <- .normalize_msn_leaf(group$inputs[[1L]], group$path)
+      result$name <- group$name
+      if (!is.null(metadata_i$group)) result$metadata <- metadata_i$group
     }
-    normalized <- lapply(datasets, .normalize_msn_dataset)
-    extracted <- lapply(normalized, function(dataset) .extract_msn_color_by(dataset$metadata))
-    output <- list(datasets = Map(function(dataset, result) {
-      dataset$metadata <- result$metadata
-      dataset
-    }, normalized, extracted))
-    color_by_list <- unique(unlist(lapply(extracted, `[[`, "fields")))
-  } else if (is.null(data)) {
-    output <- list(dataset = list(name = name %||% "Dataset"))
-  } else if (.is_msn_collection(data)) {
-    parts <- .normalize_msn_collection(data, kind)
-    extracted <- .extract_msn_color_by(.normalize_msn_metadata(metadata))
-    output <- list(dataset = list(
-      name = name %||% "Combined dataset",
-      datasets = parts,
-      metadata = extracted$metadata
-    ))
-    color_by_list <- extracted$fields
-  } else if (is.character(data) && is.null(dim(data)) && length(data) > 1L && identical(kind, "fasta")) {
-    fasta_inputs <- lapply(data, function(item) .normalize_msn_dataset(item, kind)$fasta)
-    extracted <- .extract_msn_color_by(.normalize_msn_metadata(metadata))
-    output <- list(dataset = list(
-      name = name %||% "Combined dataset",
-      fasta = .combine_msn_fasta(fasta_inputs),
-      metadata = extracted$metadata
-    ))
-    color_by_list <- extracted$fields
-  } else if (is.character(data) && is.null(dim(data)) && length(data) > 1L) {
-    extracted <- .extract_msn_color_by(.normalize_msn_metadata(metadata))
-    output <- list(dataset = list(
-      name = name %||% "Combined dataset",
-      datasets = lapply(data, function(item) .normalize_msn_dataset(item, kind)),
-      metadata = extracted$metadata
-    ))
-    color_by_list <- extracted$fields
-  } else {
-    output <- list(dataset = .normalize_msn_dataset(data, kind, metadata))
-    output$dataset$name <- name %||% output$dataset$name %||% "Dataset"
-    extracted <- .extract_msn_color_by(output$dataset$metadata)
-    output$dataset$metadata <- extracted$metadata
-    color_by_list <- extracted$fields
-  }
-
-  options$color_by_list <- if (length(color_by_list)) color_by_list else NULL
-
+    extracted <- .extract_msn_color_by(result$metadata)
+    result$metadata <- extracted$metadata
+    color_fields <<- unique(c(color_fields, extracted$fields))
+    result
+  })
+  options$color_by_list <- if (length(color_fields)) color_fields else NULL
   htmlwidgets::createWidget(
     name = "msnwidget",
-    x = c(output, list(options = options)),
+    x = list(datasets = datasets, options = options),
     package = "msnwidgetR"
   )
 }
 
-.normalize_msn_dataset <- function(data, kind = NULL, metadata = NULL) {
-  supported_kinds <- c("fasta", "vcf", "matrix")
-
-  if (is.data.frame(data)) {
-    stop("`data` must be text, a file path, or a dataset list; use `metadata` for data frames.", call. = FALSE)
+.normalize_msn_input_groups <- function(data) {
+  if (is.null(data)) return(list())
+  if (.is_supported_msn_leaf(data)) {
+    groups <- list(list(name = "Dataset 1", path = "data", combined = FALSE, inputs = list(data)))
+    attr(groups, "outer_list") <- FALSE
+    return(groups)
   }
-
-  if (inherits(data, "DNAbin")) {
-    .check_native_kind(kind, "fasta", "ape::DNAbin")
-    dataset <- list(fasta = .dnabin_to_fasta(data))
-  } else if (inherits(data, "dist")) {
-    .check_native_kind(kind, "matrix", "`dist`")
-    dataset <- list(distanceMatrix = .dist_to_msn_matrix(data))
-  } else if (is.matrix(data)) {
-    .check_native_kind(kind, "matrix", "numeric matrix")
-    dataset <- list(distanceMatrix = .numeric_matrix_to_msn_payload(data))
-  } else if (is.list(data) && .is_msn_dataset(data)) {
-    dataset <- data
-    if (!is.null(kind)) {
-      stop("Do not supply `kind` when `data` is already a dataset list.", call. = FALSE)
-    }
-    if (!is.null(dataset$fasta) && inherits(dataset$fasta, "DNAbin")) {
-      dataset$fasta <- .dnabin_to_fasta(dataset$fasta)
-    }
-    if (!is.null(dataset$distanceMatrix) &&
-        (inherits(dataset$distanceMatrix, "dist") ||
-         (is.matrix(dataset$distanceMatrix) &&
-          (is.integer(dataset$distanceMatrix) || is.double(dataset$distanceMatrix))))) {
-      dataset$distanceMatrix <- .native_matrix_descriptor(
-        dataset$distanceMatrix, type = "distance"
-      )
-    }
-    if (is.list(dataset$distanceMatrix) &&
-        (inherits(dataset$distanceMatrix$matrix, "dist") ||
-         is.matrix(dataset$distanceMatrix$matrix))) {
-      matrix_input <- dataset$distanceMatrix$matrix
-      type <- dataset$distanceMatrix$type %||% "distance"
-      if (!is.null(dataset$distanceMatrix$ids)) {
-        derived_ids <- if (inherits(matrix_input, "dist")) {
-          payload <- .dist_to_msn_matrix(matrix_input)
-          as.character(unlist(payload$ids, use.names = FALSE))
-        } else {
-          .native_matrix_ids(matrix_input)
-        }
-        if (!identical(as.character(unlist(dataset$distanceMatrix$ids)), derived_ids)) {
-          stop("`distanceMatrix$ids` must match the native matrix row names in order.", call. = FALSE)
-        }
+  .assert_plain_list(data, "data")
+  names_data <- names(data)
+  named <- !is.null(names_data)
+  if (!length(data)) {
+    groups <- list()
+    attr(groups, "input_names") <- if (named) names_data else NULL
+    attr(groups, "outer_list") <- TRUE
+    return(groups)
+  }
+  if (named) .validate_msn_names(names_data, "data")
+  groups <- lapply(seq_along(data), function(i) {
+    label <- if (named) names_data[[i]] else paste("Dataset", i)
+    path <- if (named) paste0("data$", label) else paste0("data[[", i, "]]")
+    value <- data[[i]]
+    if (.is_plain_list(value)) {
+      if (!length(value)) stop(path, " is an empty combined group.", call. = FALSE)
+      nested <- which(vapply(value, .is_plain_list, logical(1)))
+      if (length(nested)) {
+        stop(path, "[[", nested[[1L]], "]] exceeds the supported nesting depth.", call. = FALSE)
       }
-      dataset$distanceMatrix <- .native_matrix_descriptor(
-        matrix_input,
-        type = type,
-        title = dataset$distanceMatrix$title,
-        unit = dataset$distanceMatrix$unit
-      )
+      list(name = label, path = path, combined = TRUE, inputs = unname(value))
+    } else {
+      list(name = label, path = path, combined = FALSE, inputs = list(value))
     }
-  } else if (is.character(data) && length(data) == 1L && file.exists(data)) {
-    dataset <- .read_msn_dataset_path(data, kind)
-  } else if (is.character(data) && length(data) == 1L && !is.null(kind)) {
-    if (!kind %in% supported_kinds) {
-      stop("Unsupported `kind`: ", kind, call. = FALSE)
-    }
-    dataset <- stats::setNames(list(data), switch(kind, fasta = "fasta", vcf = "vcf", matrix = "distanceMatrix"))
-  } else {
-    stop("`data` must be input text, a file path, or a dataset list.", call. = FALSE)
-  }
-
-  if (!is.null(metadata)) {
-    dataset$metadata <- .normalize_msn_metadata(metadata)
-  } else if (!is.null(dataset$metadata)) {
-    dataset$metadata <- .normalize_msn_metadata(dataset$metadata)
-  }
-  dataset
-}
-
-.is_msn_collection <- function(data) {
-  is.list(data) && !is.data.frame(data) && !is.matrix(data) && !inherits(data, "DNAbin") &&
-    !.is_msn_dataset(data) && length(data) > 0L
-}
-
-.normalize_msn_collection <- function(data, kind = NULL) {
-  lapply(seq_along(data), function(i) {
-    tryCatch(
-      .normalize_msn_dataset(data[[i]], kind),
-      error = function(error) {
-        stop("Invalid dataset entry ", i, ": ", conditionMessage(error), call. = FALSE)
-      }
-    )
   })
+  labels <- vapply(groups, `[[`, character(1), "name")
+  if (anyDuplicated(labels)) stop("Dataset display names must be unique.", call. = FALSE)
+  attr(groups, "input_names") <- if (named) names_data else NULL
+  attr(groups, "outer_list") <- TRUE
+  groups
 }
 
-.check_native_kind <- function(kind, expected, class_name) {
-  if (is.null(kind)) return(invisible(NULL))
-  if (length(kind) != 1L || is.na(kind) || !identical(kind, expected)) {
-    stop("`kind` for ", class_name, " input must be \"", expected, "\".", call. = FALSE)
+.is_supported_msn_leaf <- function(x) {
+  inherits(x, "dist") || inherits(x, "DNAbin") ||
+    (isS4(x) && methods::is(x, "genclone")) ||
+    (is.character(x) && length(x) == 1L && !is.object(x)) ||
+    (is.matrix(x) && !is.object(x)) ||
+    inherits(x, c("msn_fasta", "msn_vcf", "msn_matrix", "msn_genclone"))
+}
+
+.is_plain_list <- function(x) {
+  !isS4(x) && !is.object(x) && is.list(x)
+}
+
+.assert_plain_list <- function(x, path) {
+  if (.is_plain_list(x)) return(invisible(NULL))
+  classes <- class(x)
+  label <- if (length(classes)) paste(classes, collapse = "/") else typeof(x)
+  stop(path, ": Unsupported data class: ", label, ".", call. = FALSE)
+}
+
+.validate_msn_names <- function(x, path) {
+  if (length(x) == 0L || anyNA(x) || any(!nzchar(trimws(x))) || anyDuplicated(x)) {
+    stop(path, " names must be nonblank, non-missing, and unique.", call. = FALSE)
   }
+}
+
+.normalize_msn_leaf <- function(x, path) {
+  if (inherits(x, "msn_fasta")) return(list(fasta = x$value))
+  if (inherits(x, "msn_vcf")) return(list(vcf = x$value))
+  if (inherits(x, "msn_matrix")) {
+    return(list(distanceMatrix = .native_matrix_descriptor(
+      x$x, x$type, x$title, x$unit
+    )))
+  }
+  if (inherits(x, "msn_genclone")) return(.genclone_to_msn_dataset(x, path))
+  if (isS4(x) && methods::is(x, "genclone")) {
+    return(.genclone_to_msn_dataset(
+      list(x = x, method = "allelic_dissimilarity", replen = NULL, percent = FALSE),
+      path
+    ))
+  }
+  if (isS4(x)) {
+    stop(path, ": Unsupported data class: ", paste(class(x), collapse = "/"), ".", call. = FALSE)
+  }
+  if (inherits(x, "DNAbin")) return(list(fasta = .dnabin_to_fasta(x)))
+  if (inherits(x, "dist")) return(list(distanceMatrix = .dist_to_msn_matrix(x)))
+  if (is.matrix(x)) return(list(distanceMatrix = .numeric_matrix_to_msn_payload(x)))
+  if (is.data.frame(x)) stop(path, " is a data frame; use it as `metadata`, not genetic input.", call. = FALSE)
+  if (is.list(x)) {
+    stop(path, ": Unsupported data class: ", paste(class(x), collapse = "/"), ".", call. = FALSE)
+  }
+  if (is.character(x) && length(x) == 1L && !is.na(x)) {
+    if (file.exists(x)) return(.read_msn_dataset_path(x))
+    if (grepl("^\\s*#", x) && grepl("#CHROM", x, fixed = TRUE)) return(list(vcf = x))
+    if (grepl("(^|\\n)\\s*>", x)) return(list(fasta = x))
+    stop(path, " is ambiguous character input; use msn_fasta() or msn_vcf() for inline text.", call. = FALSE)
+  }
+  stop(path, ": Unsupported data class: ", paste(class(x), collapse = "/"), ".", call. = FALSE)
+}
+
+.match_msn_metadata <- function(metadata, groups) {
+  result <- lapply(groups, function(group) list(group = NULL, parts = NULL))
+  if (is.null(metadata)) return(result)
+  if (is.null(groups) || !length(groups)) {
+    stop("`metadata` cannot be supplied without `data`.", call. = FALSE)
+  }
+  input_names <- attr(groups, "input_names")
+  outer_list <- isTRUE(attr(groups, "outer_list"))
+  if (length(groups) == 1L && !outer_list && !groups[[1L]]$combined &&
+      (.is_metadata_table(metadata))) {
+    result[[1L]]$group <- .normalize_msn_metadata(metadata)
+    return(result)
+  }
+
+  metadata_is_table <- .is_metadata_table(metadata)
+  if (length(groups) == 1L && !outer_list && groups[[1L]]$combined && metadata_is_table) {
+    result[[1L]]$group <- .normalize_msn_metadata(metadata)
+    return(result)
+  }
+  if (!.is_plain_list(metadata)) {
+    if (!is.null(input_names)) {
+      stop("Named `data` requires named `metadata` so tables can be matched by key.", call. = FALSE)
+    }
+    if (outer_list) {
+      stop("Unnamed `data` requires an unnamed `metadata` list.", call. = FALSE)
+    }
+    stop("For multiple inputs, `metadata` must be a plain list matching `data`.", call. = FALSE)
+  }
+
+  data_named <- !is.null(input_names)
+  metadata_names <- names(metadata)
+  metadata_named <- !is.null(metadata_names)
+  if (data_named) {
+    if (!metadata_named) {
+      stop("Named `data` requires named `metadata` so tables can be matched by key.", call. = FALSE)
+    }
+    .validate_msn_names(metadata_names, "metadata")
+    unknown <- setdiff(metadata_names, input_names)
+    if (length(unknown)) {
+      stop("Unknown metadata name(s): ", paste(unknown, collapse = ", "), ".", call. = FALSE)
+    }
+    for (i in seq_along(groups)) {
+      key <- input_names[[i]]
+      if (!key %in% metadata_names) next
+      result[[i]] <- .metadata_for_group(metadata[[key]], groups[[i]], paste0("metadata$", key))
+    }
+  } else {
+    if (metadata_named) {
+      stop("Unnamed `data` requires an unnamed `metadata` list.", call. = FALSE)
+    }
+    if (length(metadata) != length(groups)) {
+      stop("Unnamed `metadata` must have the same length as `data`.", call. = FALSE)
+    }
+    for (i in seq_along(groups)) {
+      result[[i]] <- .metadata_for_group(metadata[[i]], groups[[i]], paste0("metadata[[", i, "]]"))
+    }
+  }
+  result
+}
+
+.metadata_for_group <- function(value, group, path) {
+  if (is.null(value)) return(list(group = NULL, parts = NULL))
+  if (.is_metadata_table(value)) {
+    return(list(group = .normalize_msn_metadata(value), parts = NULL))
+  }
+  if (group$combined && .is_plain_list(value)) {
+    if (!length(value) || length(value) != length(group$inputs)) {
+      stop(path, " must contain one metadata table/path per combined source.", call. = FALSE)
+    }
+    return(list(group = NULL, parts = lapply(seq_along(value), function(j) {
+      if (is.null(value[[j]])) return(NULL)
+      if (!.is_metadata_table(value[[j]])) {
+        stop(path, "[[", j, "]] must be a metadata data frame or file path.", call. = FALSE)
+      }
+      .normalize_msn_metadata(value[[j]])
+    })))
+  }
+  stop(path, " must be a metadata data frame or delimited-file path.", call. = FALSE)
+}
+
+.is_metadata_table <- function(x) {
+  is.data.frame(x) ||
+    (is.character(x) && length(x) == 1L && !is.na(x) && file.exists(x))
+}
+
+.genclone_to_msn_dataset <- function(input, path) {
+  if (!requireNamespace("poppr", quietly = TRUE) ||
+      !requireNamespace("adegenet", quietly = TRUE)) {
+    stop("Converting `genclone` requires optional packages `poppr` and `adegenet`; install them with install.packages(c(\"poppr\", \"adegenet\")).", call. = FALSE)
+  }
+  object <- input$x
+  loci <- adegenet::locNames(object)
+  if (identical(input$method, "bruvo")) {
+    replen <- input$replen
+    if (!is.numeric(replen) || is.null(names(replen)) || anyNA(replen) ||
+        any(!is.finite(replen)) || any(replen <= 0) || any(replen != floor(replen)) ||
+        anyDuplicated(names(replen)) || !setequal(names(replen), loci)) {
+      stop(path, ": `replen` must be positive integer lengths named for exactly these loci: ",
+           paste(loci, collapse = ", "), ".", call. = FALSE)
+    }
+    distances <- poppr::bruvo.dist(object, replen = replen[loci])
+  } else {
+    distances <- poppr::diss.dist(object, percent = input$percent)
+  }
+  payload <- tryCatch(
+    .dist_to_msn_matrix(distances),
+    error = function(error) {
+      stop(path, ": genclone distance conversion failed: ",
+           conditionMessage(error), call. = FALSE)
+    }
+  )
+  matrix <- do.call(rbind, payload$matrix)
+  distance_ids <- as.character(unlist(payload$ids, use.names = FALSE))
+  rownames(matrix) <- colnames(matrix) <- distance_ids
+  ids <- adegenet::indNames(object)
+  .validate_native_ids(ids, "genclone individual names")
+  if (!setequal(distance_ids, ids)) {
+    stop(path, ": converted distance IDs do not match `genclone` individual names.", call. = FALSE)
+  }
+  matrix <- matrix[ids, ids, drop = FALSE]
+  rownames(matrix) <- colnames(matrix) <- ids
+  payload <- .numeric_matrix_to_msn_payload(
+    matrix,
+    type = "distance",
+    title = if (input$method == "bruvo") "Bruvo distance" else "Allelic dissimilarity",
+    unit = if (input$method == "bruvo") "Bruvo distance" else if (input$percent) "proportion" else "allelic differences"
+  )
+  strata <- tryCatch(as.data.frame(adegenet::strata(object)), error = function(e) NULL)
+  if (is.null(strata) || !nrow(strata)) {
+    strata <- data.frame(population = as.character(adegenet::pop(object)), stringsAsFactors = FALSE)
+  }
+  if (nrow(strata) != length(ids)) {
+    stop(path, ": `genclone` strata do not match its individual IDs.", call. = FALSE)
+  }
+  metadata <- data.frame(id = ids, strata, check.names = FALSE, stringsAsFactors = FALSE)
+  list(distanceMatrix = payload, metadata = .normalize_msn_metadata(metadata))
 }
 
 .validate_native_ids <- function(ids, source) {
@@ -373,10 +524,6 @@ msnwidget <- function(name = NULL, data = NULL, kind = NULL, metadata = NULL, op
   paste(records, collapse = "\n")
 }
 
-.is_msn_dataset <- function(data) {
-  is.list(data) && any(c("name", "fasta", "vcf", "distanceMatrix", "samples", "datasets") %in% names(data))
-}
-
 .normalize_msn_metadata <- function(metadata) {
   if (is.data.frame(metadata)) {
     records <- lapply(seq_len(nrow(metadata)), function(i) {
@@ -386,25 +533,14 @@ msnwidget <- function(name = NULL, data = NULL, kind = NULL, metadata = NULL, op
   }
 
   if (is.character(metadata) && length(metadata) == 1L && file.exists(metadata)) {
-    return(list(list(
-      name = basename(metadata),
-      data = paste(readLines(metadata, warn = FALSE), collapse = "\n")
-    )))
+    separator <- if (grepl("\\.csv$", metadata, ignore.case = TRUE)) "," else "\t"
+    table <- utils::read.table(metadata, header = TRUE, sep = separator,
+                               check.names = FALSE, quote = "\"",
+                               comment.char = "", stringsAsFactors = FALSE,
+                               na.strings = c("", "NA"))
+    return(lapply(seq_len(nrow(table)), function(i) as.list(table[i, , drop = FALSE])))
   }
-
-  if (is.list(metadata) && length(metadata)) {
-    return(lapply(metadata, function(item) {
-      if (is.data.frame(item)) {
-        return(list(name = "Metadata", data = lapply(seq_len(nrow(item)), function(i) as.list(item[i, , drop = FALSE]))))
-      }
-      if (is.character(item) && length(item) == 1L && file.exists(item)) {
-        return(list(name = basename(item), data = paste(readLines(item, warn = FALSE), collapse = "\n")))
-      }
-      item
-    }))
-  }
-
-  metadata
+  stop("Metadata must be a data frame or a path to a delimited text file.", call. = FALSE)
 }
 
 .extract_msn_color_by <- function(metadata) {
@@ -456,55 +592,24 @@ msnwidget <- function(name = NULL, data = NULL, kind = NULL, metadata = NULL, op
   list(metadata = cleaned, fields = unique(fields))
 }
 
-.combine_msn_fasta <- function(inputs) {
-  parse <- function(text) {
-    lines <- unlist(strsplit(sub("^\\ufeff", "", paste(text, collapse = "\n")), "\\r?\\n"))
-    headers <- which(grepl("^>", lines))
-    if (!length(headers)) stop("FASTA input must contain sequence headers.", call. = FALSE)
-    ends <- c(headers[-1L] - 1L, length(lines))
-    records <- lapply(seq_along(headers), function(i) {
-      header <- sub("^>", "", trimws(lines[headers[i]]))
-      id <- strsplit(header, "[[:space:]]+")[[1L]][1L]
-      sequence <- paste(gsub("[[:space:]]", "", lines[(headers[i] + 1L):ends[i]]), collapse = "")
-      if (!nzchar(id) || !nzchar(sequence)) stop("FASTA records must have IDs and nonempty sequences.", call. = FALSE)
-      list(id = id, header = header, sequence = sequence)
-    })
-    ids <- vapply(records, `[[`, character(1), "id")
-    if (anyDuplicated(ids)) stop("FASTA sample IDs must be unique within each input.", call. = FALSE)
-    records
-  }
-
-  records <- lapply(inputs, parse)
-  ids <- vapply(records[[1L]], `[[`, character(1), "id")
-  if (any(vapply(records[-1L], function(set) !setequal(ids, vapply(set, `[[`, character(1), "id")), logical(1)))) {
-    stop("FASTA alignments being concatenated must contain the same sample IDs.", call. = FALSE)
-  }
-  by_id <- lapply(records, function(set) stats::setNames(set, vapply(set, `[[`, character(1), "id")))
-  paste(vapply(ids, function(id) {
-    header <- by_id[[1L]][[id]]$header
-    sequence <- paste(vapply(by_id, function(set) set[[id]]$sequence, character(1)), collapse = "")
-    paste0(">", header, "\n", sequence)
-  }, character(1)), collapse = "\n")
-}
-
-.read_msn_dataset_path <- function(path, kind = NULL) {
+.read_msn_dataset_path <- function(path) {
   lower <- tolower(path)
-  if (is.null(kind)) {
-    kind <- if (grepl("\\.vcf(\\.gz)?$", lower)) {
+  kind <- if (grepl("\\.vcf(\\.gz)?$", lower)) {
       "vcf"
     } else if (grepl("\\.(fa|fasta|fas|fna)(\\.gz)?$", lower)) {
       "fasta"
     } else if (grepl("\\.(json|matrix)$", lower)) {
       "matrix"
-    } else {
-      NULL
-    }
-  }
+    } else NULL
   if (is.null(kind)) {
     stop("Could not infer input type from: ", path, call. = FALSE)
   }
   if (kind == "matrix") {
-    return(list(distanceMatrix = jsonlite::fromJSON(path, simplifyVector = FALSE)))
+    input <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+    if (!is.list(input) || is.null(input$ids) || is.null(input$matrix)) {
+      stop("Distance JSON must contain `ids` and `matrix`.", call. = FALSE)
+    }
+    return(list(distanceMatrix = input))
   }
 
   if (grepl("\\.(vcf|fa|fasta|fas|fna)\\.gz$", lower)) {

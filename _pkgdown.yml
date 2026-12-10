@@ -25,3 +25,7 @@ reference:
   - title: Create widgets
     contents:
       - msnwidget
+      - msn_fasta
+      - msn_vcf
+      - msn_matrix
+      - msn_genclone

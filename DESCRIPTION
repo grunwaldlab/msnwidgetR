@@ -10,23 +10,26 @@ Authors@R:
       person("Niklaus J.", "Grunwald", email = "niklaus.grunwald@oregonstate.edu",
         role = "fnd")
     )
-Description: Build interactive minimum spanning networks from aligned FASTA,
-    VCF, or distance-matrix data, with selectable sample metadata and network
-    controls.
+Description: Build interactive minimum spanning networks from sequence,
+    variant, pairwise distance, and population-genetic inputs, with selectable
+    datasets, sample metadata, and network controls.
 URL: https://grunwaldlab.github.io/msnwidgetR/,
     https://github.com/grunwaldlab/msnwidgetR
 BugReports: https://github.com/grunwaldlab/msnwidgetR/issues
 License: MIT + file LICENSE
 Imports:
     htmlwidgets,
-    jsonlite
+    jsonlite,
+    methods
 Suggests:
+    adegenet,
     ape,
     knitr,
+    poppr,
     rmarkdown,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-Config/Needs/website: rmarkdown, webshot2
+Config/Needs/website: adegenet, poppr, rmarkdown, webshot2
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.1

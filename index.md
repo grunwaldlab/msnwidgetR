@@ -1,9 +1,10 @@
 # The `msnwidgetR` R package
 
 `msnwidgetR` creates interactive minimum spanning network (MSN) widgets
-from aligned FASTA, VCF, and pairwise distance data. Add sample metadata
-to explore network patterns by sample attributes, and include the widget
-in HTML reports.
+from FASTA, VCF, pairwise distances, aligned `DNAbin`, and
+population-genetic `genclone` inputs. Lists create selectable datasets;
+nested lists combine sources into disconnected components. Metadata can
+be matched to named inputs.
 
 ## Installation
 
@@ -30,12 +31,7 @@ Create an interactive network from a small synthetic alignment:
       population = c("North", "North", "South", "South")
     )
 
-    msnwidget(
-      name = "Illustrative aligned samples",
-      data = fasta,
-      kind = "fasta",
-      metadata = metadata
-    )
+    msnwidget(data = msn_fasta(fasta), metadata = metadata)
 
 <img src="man/figures/index-unnamed-chunk-2-1.png" alt="Example output of the msnwidgetR interactive network widget"  />
 

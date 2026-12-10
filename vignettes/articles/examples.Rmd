@@ -43,12 +43,7 @@ metadata <- data.frame(
   collection_year = c(2021, 2022, 2023, 2024)
 )
 
-msnwidget(
-  name = "Synthetic FASTA example",
-  data = fasta,
-  kind = "fasta",
-  metadata = metadata
-)
+msnwidget(data = msn_fasta(fasta), metadata = metadata)
 ```
 
 The labels above are synthetic. A visual network or metadata association by
@@ -92,12 +87,8 @@ vcf_preview <- c(
 )
 metadata <- metadata[match(selected_ids, metadata$sample_id), ]
 
-msnwidget(
-  name = "Illustrative VCF demo",
-  data = paste(vcf_preview, collapse = "\n"),
-  kind = "vcf",
-  metadata = metadata
-)
+msnwidget(data = msn_vcf(paste(vcf_preview, collapse = "\n")),
+          metadata = metadata)
 ```
 
 The VCF parser uses genotype calls. Interpret network weights according to the
@@ -121,14 +112,10 @@ distance <- matrix(
   )
 )
 
-msnwidget(data = list(
-  name = "Illustrative distance matrix",
-  distanceMatrix = list(
-    matrix = distance,
-    type = "distance",
-    title = "Illustrative distance",
-    unit = "arbitrary units"
-  )
+msnwidget(data = msn_matrix(
+  distance,
+  title = "Illustrative distance",
+  unit = "arbitrary units"
 ))
 ```
 
@@ -138,10 +125,10 @@ The base R `dist` representation can also be used directly:
 msnwidget(data = stats::as.dist(distance))
 ```
 
-## Switch between datasets
+## Selectable and combined inputs
 
-Use `datasets` when readers should choose among separate networks through the
-widget:
+Outer list elements are independently selectable. Names become selector labels
+and metadata is matched by those names, irrespective of list order:
 
 ```{r datasets}
 fasta_metadata <- data.frame(
@@ -149,16 +136,54 @@ fasta_metadata <- data.frame(
   population = c("North", "North", "South", "South")
 )
 
-msnwidget(datasets = list(
-  list(name = "FASTA", fasta = fasta, metadata = fasta_metadata),
-  list(name = "Distance matrix", distanceMatrix = distance)
+msnwidget(
+  data = list(FASTA = msn_fasta(fasta), Distances = distance),
+  metadata = list(Distances = NULL, FASTA = fasta_metadata)
+)
+```
+
+A nested list is one combined view made of disconnected components:
+
+```{r combined}
+msnwidget(data = list(
+  "FASTA sources" = list(
+    msn_fasta(">source-a\nACGT"),
+    msn_fasta(">source-b\nACGA")
+  )
 ))
 ```
 
-By contrast, a list passed as `data` represents inputs combined into one
-dataset with disconnected components. This is useful when combining sources
-that should be viewed together, but is not a substitute for selectable
-datasets.
+## Population-genetic data
+
+`poppr::monpop` is a published microsatellite dataset for *Monilinia
+fructicola*. This small preview uses the default allelic-dissimilarity metric:
+
+```{r monpop}
+library(poppr)
+data(monpop, package = "poppr")
+monpop_preview <- monpop[seq_len(12)]
+msnwidget(data = monpop_preview)
+```
+
+To request Bruvo distance, supply repeat lengths named for all 13 loci:
+
+```{r monpop-bruvo}
+replen <- c(
+  CHMFc4 = 7, CHMFc5 = 2, CHMFc12 = 4, SEA = 4, SED = 4,
+  SEE = 2, SEG = 6, SEI = 3, SEL = 4, SEN = 2,
+  SEP = 4, SEQ = 2, SER = 4
+)
+msnwidget(data = msn_genclone(monpop_preview, method = "bruvo", replen = replen))
+```
+
+The default direct `genclone` conversion is allelic dissimilarity. Bruvo must
+be selected explicitly with repeat lengths. See Everhart & Scherm (2015) for
+the dataset and the `poppr` documentation for metric assumptions.
+
+Reference: SE Everhart and H Scherm (2015). Fine-scale genetic structure of
+*Monilinia fructicola* during brown rot epidemics within individual peach tree
+canopies. *Phytopathology* 105:542–549.
+<https://doi.org/10.1094/PHYTO-03-14-0088-R>
 
 ## Further reading
 

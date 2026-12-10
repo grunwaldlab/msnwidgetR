@@ -4,77 +4,41 @@
 \alias{msnwidget}
 \title{Create an interactive minimum spanning network widget}
 \usage{
-msnwidget(
-  name = NULL,
-  data = NULL,
-  kind = NULL,
-  metadata = NULL,
-  options = NULL,
-  datasets = NULL
-)
+msnwidget(data = NULL, metadata = NULL, options = list())
 }
 \arguments{
-\item{name}{Optional display name for the dataset shown in the widget.}
+\item{data}{One source or a plain list of selectable sources. A plain list
+nested as an outer element combines those sources in one disconnected view.}
 
-\item{data}{Input text, a file path, a vector of paths, a dataset object, a
-named \code{dist}, a named numeric distance matrix, or an aligned \code{ape::DNAbin}.
-Unlabeled \code{dist} objects use the IDs \code{"1"}, \code{"2"}, etc. Numeric matrices
-must be named, square, symmetric distance matrices with zero diagonals.
-Use a dataset descriptor with \code{distanceMatrix = list(matrix = x, type = "similarity")} for similarity data or to attach matrix title/unit
-annotations. Native distances are passed through without scaling.
-Multiple paths are combined into one disconnected dataset.}
+\item{metadata}{One table/path for a single source, or a list corresponding
+to the outer \code{data} list. Named data require named metadata matched by key;
+unnamed data require an equally long unnamed metadata list.}
 
-\item{kind}{Input format for a character \code{data} value. Supported values are
-\code{"fasta"}, \code{"vcf"}, and \code{"matrix"}. A compatible \code{"matrix"} or \code{"fasta"}
-hint may also be used with native objects. For legacy matrix payloads, the
-diagonal determines distance versus similarity when \code{type} is omitted.}
-
-\item{metadata}{Optional data frame, metadata path, or named list of data
-frames/paths. ID columns are detected in JavaScript by matching cells to
-loaded sample IDs. Metadata rows without matching samples may be reported
-by the widget.}
-
-\item{options}{A list of widget options, such as network metric and
-algorithm. The generic JavaScript widget also accepts
-\code{measure = list(mode = "count", title = ..., unit = ...)} (or
-\code{mode = "proportion"}) for FASTA/VCF sequence networks; this setting is
-passed through unchanged. Consult the JavaScript package documentation for
-supported options and their scientific interpretation.}
-
-\item{datasets}{Optional list of datasets. Each dataset is a named list with
-a display \code{name}, one supported input field (\code{fasta}, \code{vcf}, or
-\code{distanceMatrix}), and optional \code{metadata}. Native aligned \code{DNAbin}
-objects may be supplied in \code{fasta}; \code{dist} or numeric matrices may be
-supplied in \code{distanceMatrix}. Use this argument to provide multiple
-selectable datasets in one widget.}
+\item{options}{Browser widget options passed to JavaScript.}
 }
 \value{
-An \code{htmlwidget} containing the interactive MSN visualization. It can
-be displayed in an interactive R session or embedded in HTML output.
+An \code{htmlwidget} containing the interactive MSN.
 }
 \description{
-Create an interactive minimum spanning network (MSN) widget from sequence,
-variant, or pairwise distance data. The widget is implemented by the
-JavaScript package
-\href{https://github.com/grunwaldlab/msnwidget}{\code{msnwidget}} and can be displayed
-in RStudio, R Markdown, Quarto, or saved as an HTML document.
+\code{data} accepts one supported source or a list of selectable sources. A nested
+plain list is one selectable view containing disconnected sources. Outer
+list names label selectable views and associate metadata by name; unnamed
+lists use \verb{Dataset 1}, \verb{Dataset 2}, etc. See the
+\href{https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html}{getting started guide}.
 }
 \details{
-For a tutorial and runnable examples, see the
-\href{https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html}{getting started guide}
-and \href{https://grunwaldlab.github.io/msnwidgetR/articles/examples.html}{examples}.
+Obvious scalar FASTA/VCF text is inferred by content; use \code{msn_fasta()} or
+\code{msn_vcf()} when input text is ambiguous or nested among other sources.
+Supported sources include FASTA/VCF text or paths, distance JSON paths,
+numeric distance matrices, \code{dist}, aligned \code{ape::DNAbin}, and typed inputs
+created by \code{msn_fasta()}, \code{msn_vcf()}, \code{msn_matrix()}, or \code{msn_genclone()}.
+A \code{genclone} is converted to allelic dissimilarity by default; wrap it in
+\code{\link[=msn_genclone]{msn_genclone()}} to request Bruvo distance with named locus repeat lengths.
 }
 \examples{
-fasta <- c(">sample-a", "ACGT", ">sample-b", "ACGA")
-metadata <- data.frame(id = c("sample-a", "sample-b"), group = c("A", "B"))
-msnwidget(
-  data = paste(fasta, collapse = "\n"),
-  kind = "fasta",
-  metadata = metadata
-)
-
-# Native distance objects and alignments can be supplied directly:
-# msnwidget(data = stats::dist(named_features))
-# msnwidget(data = ape::read.dna("aligned.fasta", format = "fasta"))
-
+msnwidget(data = ">a\nACGT\n>b\nACGA")
+msnwidget(data = list(
+  One = msn_fasta(">a\nACGT\n>b\nACGA"),
+  Two = msn_vcf("##fileformat=VCFv4.2\n...")
+))
 }
