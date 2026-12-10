@@ -5,14 +5,21 @@
 #'
 #' @param name Optional display name for the dataset shown in the widget.
 #' @param data Input text, a file path, a vector of paths, or a dataset object.
-#'   Multiple paths are combined into one disconnected dataset.
+#'   Matrix dataset objects may supply `distanceMatrix` with `ids`, `matrix`,
+#'   and optional `type` (`"distance"` or `"similarity"`), `title`, and `unit`.
+#'   Matrix values are passed through without scaling. Multiple paths are
+#'   combined into one disconnected dataset.
 #' @param kind Input format for a character `data` value. Supported values are
-#'   `"fasta"`, `"vcf"`, and `"matrix"`.
+#'   `"fasta"`, `"vcf"`, and `"matrix"`. For matrices, the matrix diagonal
+#'   determines distance versus similarity when `type` is omitted.
 #' @param metadata Optional data frame, metadata path, or named list of data
 #'   frames/paths. ID columns are detected in JavaScript by matching cells to
 #'   loaded sample IDs.
 #' @param options A list of widget options, such as network metric and
-#'   algorithm.
+#'   algorithm. The generic JavaScript widget also accepts
+#'   `measure = list(mode = "count", title = ..., unit = ...)` (or
+#'   `mode = "proportion"`)
+#'   for FASTA/VCF sequence networks; this setting is passed through unchanged.
 #' @param datasets Optional list of datasets. Each dataset is a named list with
 #'   a display `name`, one supported input field (usually `fasta`), and
 #'   optional `metadata`. Use this argument to provide multiple selectable

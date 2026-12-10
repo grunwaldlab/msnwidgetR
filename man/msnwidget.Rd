@@ -17,17 +17,24 @@ msnwidget(
 \item{name}{Optional display name for the dataset shown in the widget.}
 
 \item{data}{Input text, a file path, a vector of paths, or a dataset object.
-Multiple paths are combined into one disconnected dataset.}
+Matrix dataset objects may supply \code{distanceMatrix} with \code{ids}, \code{matrix},
+and optional \code{type} (\code{"distance"} or \code{"similarity"}), \code{title}, and \code{unit}.
+Matrix values are passed through without scaling. Multiple paths are
+combined into one disconnected dataset.}
 
 \item{kind}{Input format for a character \code{data} value. Supported values are
-\code{"fasta"}, \code{"vcf"}, and \code{"matrix"}.}
+\code{"fasta"}, \code{"vcf"}, and \code{"matrix"}. For matrices, the matrix diagonal
+determines distance versus similarity when \code{type} is omitted.}
 
 \item{metadata}{Optional data frame, metadata path, or named list of data
 frames/paths. ID columns are detected in JavaScript by matching cells to
 loaded sample IDs.}
 
 \item{options}{A list of widget options, such as network metric and
-algorithm.}
+algorithm. The generic JavaScript widget also accepts
+\code{measure = list(mode = "count", title = ..., unit = ...)} (or
+\code{mode = "proportion"})
+for FASTA/VCF sequence networks; this setting is passed through unchanged.}
 
 \item{datasets}{Optional list of datasets. Each dataset is a named list with
 a display \code{name}, one supported input field (usually \code{fasta}), and

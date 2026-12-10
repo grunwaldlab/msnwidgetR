@@ -62,3 +62,35 @@ test_that("matrix paths use the declared jsonlite dependency", {
   expect_s3_class(widget, "htmlwidget")
   expect_equal(unlist(widget$x$dataset$distanceMatrix$ids), c("a", "b"))
 })
+
+test_that("matrix measure metadata is passed through without R-side scaling", {
+  input <- list(
+    ids = c("a", "b", "c"),
+    matrix = list(
+      c(0, 4, 8),
+      c(4, 0, 6),
+      c(8, 6, 0)
+    ),
+    type = "distance",
+    title = "SNP differences",
+    unit = "SNPs"
+  )
+  widget <- msnwidget(data = list(distanceMatrix = input))
+
+  expect_s3_class(widget, "htmlwidget")
+  expect_identical(widget$x$dataset$distanceMatrix$type, "distance")
+  expect_identical(widget$x$dataset$distanceMatrix$title, "SNP differences")
+  expect_identical(widget$x$dataset$distanceMatrix$unit, "SNPs")
+  expect_equal(unlist(widget$x$dataset$distanceMatrix$matrix), c(0, 4, 8, 4, 0, 6, 8, 6, 0))
+})
+
+test_that("sequence measure options pass through unchanged to the widget", {
+  measure <- list(mode = "count", title = "Different bases", unit = "bases")
+  widget <- msnwidget(
+    data = ">a\nACGT\n>b\nACGA",
+    kind = "fasta",
+    options = list(measure = measure)
+  )
+
+  expect_identical(widget$x$options$measure, measure)
+})
