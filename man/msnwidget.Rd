@@ -34,6 +34,9 @@ numeric distance matrices, \code{dist}, aligned \code{ape::DNAbin}, and typed in
 created by \code{msn_fasta()}, \code{msn_vcf()}, \code{msn_matrix()}, or \code{msn_genclone()}.
 A \code{genclone} is converted to allelic dissimilarity by default; wrap it in
 \code{\link[=msn_genclone]{msn_genclone()}} to request Bruvo distance with named locus repeat lengths.
+In RStudio's Viewer, widgets fill the available window without padding.
+In rendered HTML documents, they fill the available width and default to
+\verb{70vh} height.
 }
 \examples{
 msnwidget(data = ">a\nACGT\n>b\nACGA")

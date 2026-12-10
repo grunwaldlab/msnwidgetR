@@ -86,6 +86,9 @@ msn_genclone <- function(x, method = c("allelic_dissimilarity", "bruvo"),
 #' created by `msn_fasta()`, `msn_vcf()`, `msn_matrix()`, or `msn_genclone()`.
 #' A `genclone` is converted to allelic dissimilarity by default; wrap it in
 #' [msn_genclone()] to request Bruvo distance with named locus repeat lengths.
+#' In RStudio's Viewer, widgets fill the available window without padding.
+#' In rendered HTML documents, they fill the available width and default to
+#' `70vh` height.
 #'
 #' @param data One source or a plain list of selectable sources. A plain list
 #'   nested as an outer element combines those sources in one disconnected view.
@@ -132,11 +135,37 @@ msnwidget <- function(data = NULL, metadata = NULL, options = list()) {
     color_fields <<- unique(c(color_fields, extracted$fields))
     result
   })
-  options$color_by_list <- if (length(color_fields)) color_fields else NULL
+  # htmlwidgets JSON conversion unboxes length-one vectors unless wrapped in I().
+  # The JavaScript option expects an array even when exactly one field is allowed.
+  options$color_by_list <- if (length(color_fields)) I(color_fields) else NULL
+  sizing <- .msnwidget_sizing()
   htmlwidgets::createWidget(
     name = "msnwidget",
     x = list(datasets = datasets, options = options),
-    package = "msnwidgetR"
+    package = "msnwidgetR",
+    width = sizing$width,
+    height = sizing$height,
+    sizingPolicy = sizing$policy
+  )
+}
+
+.msnwidget_sizing <- function(in_rstudio = interactive() && nzchar(Sys.getenv("RSTUDIO"))) {
+  if (isTRUE(in_rstudio)) {
+    return(list(
+      width = NULL,
+      height = NULL,
+      policy = htmlwidgets::sizingPolicy(
+        viewer.fill = TRUE,
+        viewer.padding = 0,
+        viewer.defaultWidth = "100%",
+        viewer.defaultHeight = "100%"
+      )
+    ))
+  }
+  list(
+    width = "100%",
+    height = "70vh",
+    policy = htmlwidgets::sizingPolicy()
   )
 }
 

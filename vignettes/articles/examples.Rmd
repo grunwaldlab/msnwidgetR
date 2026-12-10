@@ -15,13 +15,59 @@ library(msnwidgetR)
 knitr::opts_chunk$set(
   message = FALSE,
   collapse = TRUE,
+  out.width = "100%",
   comment = "#>"
 )
 ```
 
-This gallery uses small synthetic inputs and the package's bundled
-illustrative VCF. These examples demonstrate the R interface and do not
-represent a validated epidemiological dataset.
+The first example uses published *Phytophthora rubi* genotyping-by-sequencing
+data. The remaining examples demonstrate the R interface using small synthetic
+inputs and the package's bundled illustrative VCF.
+
+## Published *P. rubi* GBS data
+
+This is the main real-data demo used by the JavaScript widget: 94 isolates,
+615 variant sites, and metadata recording each sample's state.
+
+```{r prubi-gbs}
+prubi_vcf <- system.file("extdata", "prubi_gbs.vcf.gz", package = "msnwidgetR")
+prubi_metadata <- read.delim(
+  system.file("extdata", "population_data.gbs.txt", package = "msnwidgetR"),
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+prubi_metadata$color_by <- "State"
+
+msnwidget(
+  data = prubi_vcf,
+  metadata = prubi_metadata,
+  options = list(
+    distanceCutoff = 10,
+    colorBy = "State",
+    measure = list(
+      mode = "count",
+      title = "Different genotype calls",
+      unit = "genotype calls"
+    )
+  )
+)
+```
+
+Tabima, J. F., Coffey, M. D., Zasada, I. A., & Grünwald, N. J. (2018).
+Populations of *Phytophthora rubi* show little differentiation and high rates
+of migration among states in the western United States. *Molecular
+Plant-Microbe Interactions*, 31, 614–622.
+[doi:10.1094/MPMI-10-17-0258-R](https://doi.org/10.1094/MPMI-10-17-0258-R).
+
+The widget compares unordered genotype calls at jointly called sites, with
+pairwise deletion for missing calls. Count-mode edges represent differing
+genotype calls, not mutations, allele-dosage distances, or `poppr::bitwise.dist`.
+The original tutorial's illustrated network filters seven non-biallelic
+variants, uses `poppr::bitwise.dist`, and includes tied edges. This demo uses
+all 615 variants and the widget's default tie policy, so it demonstrates the
+published data rather than reproducing the paper's figure. The byte-preserved
+source files and checksums are documented in
+`inst/extdata/README-prubi-gbs.md`.
 
 ## Aligned FASTA with metadata
 
@@ -156,13 +202,13 @@ msnwidget(data = list(
 ## Population-genetic data
 
 `poppr::monpop` is a published microsatellite dataset for *Monilinia
-fructicola*. This small preview uses the default allelic-dissimilarity metric:
+fructicola*. This example uses all 694 isolates and the default
+allelic-dissimilarity metric:
 
 ```{r monpop}
 library(poppr)
 data(monpop, package = "poppr")
-monpop_preview <- monpop[seq_len(12)]
-msnwidget(data = monpop_preview)
+msnwidget(data = monpop)
 ```
 
 To request Bruvo distance, supply repeat lengths named for all 13 loci:
@@ -173,7 +219,7 @@ replen <- c(
   SEE = 2, SEG = 6, SEI = 3, SEL = 4, SEN = 2,
   SEP = 4, SEQ = 2, SER = 4
 )
-msnwidget(data = msn_genclone(monpop_preview, method = "bruvo", replen = replen))
+msnwidget(data = msn_genclone(monpop, method = "bruvo", replen = replen))
 ```
 
 The default direct `genclone` conversion is allelic dissimilarity. Bruvo must

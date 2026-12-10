@@ -55,7 +55,8 @@ For `poppr::genclone`, `msnwidget(data = object)` computes allelic
 dissimilarity by default. Use `msn_genclone()` to request Bruvo distance with
 repeat lengths named for every locus. See the
 [getting-started guide](https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html)
-for metadata, combined sources, and a small cited `monpop` example.
+for metadata, combined sources, and a cited `monpop` example using all 694
+isolates.
 
 ## Installation
 
@@ -98,6 +99,18 @@ forms—including VCF, distance matrices, base R `dist` objects, and optional
 `ape::DNAbin` alignments—see the [getting started
 guide](https://grunwaldlab.github.io/msnwidgetR/articles/getting_started.html)
 and [examples](https://grunwaldlab.github.io/msnwidgetR/articles/examples.html).
+Widgets fill the available width. In rendered HTML documentation they default
+to `70vh` height; in RStudio's Viewer they fill the preview window without
+padding.
+
+The **Advanced** tab includes per-dataset repulsion strength (`0–500`, default
+`180`) and maximum repulsion range (default **Unlimited**; the slider's
+rightmost stop means Unlimited, and finite stops select `100–1000` layout
+units). **Refresh layout** creates a new arrangement of the current view
+without rebuilding the network. These settings are remembered when switching
+datasets and affect the visual layout only; they do not change genetic
+distances, edge weights, or network construction. Range is measured in layout
+units, not pixels or genetic distance.
 
 ## License and feedback
 

@@ -1,9 +1,14 @@
 test_that("the widget always emits one datasets payload", {
+  expected_sizing <- .msnwidget_sizing()
   empty <- msnwidget()
   expect_identical(empty$x$datasets, list())
+  expect_identical(empty$width, expected_sizing$width)
+  expect_identical(empty$height, expected_sizing$height)
 
   one <- msnwidget(data = msn_fasta(">a\nACGT\n>b\nACGA"))
   expect_s3_class(one, "htmlwidget")
+  expect_identical(one$width, expected_sizing$width)
+  expect_identical(one$height, expected_sizing$height)
   expect_length(one$x$datasets, 1)
   expect_identical(one$x$datasets[[1]]$name, "Dataset 1")
   expect_identical(one$x$datasets[[1]]$fasta, ">a\nACGT\n>b\nACGA")
@@ -14,6 +19,20 @@ test_that("the widget always emits one datasets payload", {
   expect_error(msnwidget(data = ">a\nACGT", name = "legacy"), "unused argument")
   expect_error(msnwidget(datasets = list()), "unused argument")
   expect_error(msnwidget(data = ">a\nACGT", kind = "fasta"), "unused argument")
+})
+
+test_that("RStudio Viewer sizing fills the preview without padding", {
+  sizing <- .msnwidget_sizing(in_rstudio = TRUE)
+  expect_null(sizing$width)
+  expect_null(sizing$height)
+  expect_true(sizing$policy$viewer$fill)
+  expect_identical(sizing$policy$viewer$padding, 0)
+  expect_identical(sizing$policy$viewer$defaultWidth, "100%")
+  expect_identical(sizing$policy$viewer$defaultHeight, "100%")
+
+  documentation <- .msnwidget_sizing(in_rstudio = FALSE)
+  expect_identical(documentation$width, "100%")
+  expect_identical(documentation$height, "70vh")
 })
 
 test_that("plain outer lists mean selectable datasets and nested lists combine", {
@@ -127,7 +146,7 @@ test_that("metadata matches named datasets by key and unnamed datasets by positi
     A = data.frame(id = c("a", "b"), color_by = "season", season = "spring"),
     B = data.frame(id = c("c", "d"), color_by = "region", region = "north")
   ))
-  expect_equal(color$x$options$color_by_list, c("season", "region"))
+  expect_equal(unclass(color$x$options$color_by_list), c("season", "region"))
   expect_false("color_by" %in% names(color$x$datasets[[1]]$metadata[[1]]))
   expect_identical(color$x$datasets[[1]]$metadata[[1]]$season, "spring")
 
@@ -200,6 +219,50 @@ test_that("file paths, typed sequence inputs, and native distance inputs normali
   expect_error(msnwidget(data = msn_matrix(as.matrix(d), "similarity")), "diagonal")
 })
 
+test_that("the published P. rubi demo data is bundled and wired for display", {
+  vcf_path <- system.file("extdata", "prubi_gbs.vcf.gz", package = "msnwidgetR")
+  metadata_path <- system.file(
+    "extdata", "population_data.gbs.txt", package = "msnwidgetR"
+  )
+  expect_true(file.exists(vcf_path))
+  expect_true(file.exists(metadata_path))
+
+  metadata <- read.delim(
+    metadata_path,
+    check.names = FALSE,
+    stringsAsFactors = FALSE
+  )
+  metadata$color_by <- "State"
+  widget <- msnwidget(
+    data = vcf_path,
+    metadata = metadata,
+    options = list(
+      distanceCutoff = 10,
+      measure = list(
+        mode = "count",
+        title = "Different genotype calls",
+        unit = "genotype calls"
+      )
+    )
+  )
+
+  dataset <- widget$x$datasets[[1]]
+  lines <- strsplit(dataset$vcf, "\n", fixed = TRUE)[[1]]
+  header <- strsplit(lines[grep("^#CHROM\t", lines)[1]], "\t", fixed = TRUE)[[1]]
+  expect_length(header[-seq_len(9)], 94)
+  expect_equal(sum(!startsWith(lines, "#")), 615)
+  expect_length(dataset$metadata, 94)
+  expect_identical(dataset$metadata[[1]]$State, metadata$State[[1]])
+  expect_false("color_by" %in% names(dataset$metadata[[1]]))
+  expect_identical(unclass(widget$x$options$color_by_list), "State")
+  expect_match(
+    htmlwidgets:::toJSON(widget$x),
+    '"color_by_list":\\["State"\\]'
+  )
+  expect_identical(widget$x$options$distanceCutoff, 10)
+  expect_identical(widget$x$options$measure$mode, "count")
+})
+
 test_that("DNAbin is recognized as a typed input before list classification", {
   skip_if_not_installed("ape")
   dna <- ape::as.DNAbin(list(alpha = c("a", "c"), beta = c("g", "t")))
@@ -242,4 +305,15 @@ test_that("widget options and browser assets remain available", {
   expect_true(file.exists(file.path(asset_dir, "msnwidget.umd.min.js")))
   expect_false(file.exists(file.path(asset_dir, "msnwidget.min.js")))
   expect_true(file.exists(file.path(asset_dir, "msnwidget.css")))
+  bundle <- readLines(file.path(asset_dir, "msnwidget.umd.min.js"), warn = FALSE)
+  expect_true(any(grepl(">Repulsion <input", bundle, fixed = TRUE)))
+  expect_true(any(grepl(">Max range <input", bundle, fixed = TRUE)))
+  expect_true(any(grepl("repulsion-distance", bundle, fixed = TRUE)))
+  expect_true(any(grepl("Refresh layout", bundle, fixed = TRUE)))
+  expect_true(any(grepl("refresh-layout", bundle, fixed = TRUE)))
+  expect_true(any(grepl('max="1025"', bundle, fixed = TRUE)))
+  expect_true(any(grepl('aria-valuetext="Unlimited"', bundle, fixed = TRUE)))
+  expect_false(any(grepl("repulsion-unlimited", bundle, fixed = TRUE)))
+  expect_true(any(grepl("Invalid gzip member boundary.", bundle, fixed = TRUE)))
+  expect_true(any(grepl('min="0.05"', bundle, fixed = TRUE)))
 })

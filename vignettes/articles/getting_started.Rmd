@@ -15,6 +15,7 @@ library(msnwidgetR)
 knitr::opts_chunk$set(
   message = FALSE,
   collapse = TRUE,
+  out.width = "100%",
   comment = "#>"
 )
 ```
@@ -52,6 +53,8 @@ The data are synthetic and are only intended to demonstrate the widget. The
 network is not evidence of transmission or ancestry. A widget can also be
 created without initial data using `msnwidget()`; the user can then load a
 supported file through the widget's data controls.
+Widgets fill the available width and default to `70vh` height in rendered HTML.
+In RStudio's Viewer, they fill the preview window without padding.
 
 ## Attach metadata
 
@@ -245,9 +248,8 @@ allelic dissimilarity, not a mutation count or Bruvo distance:
 ```{r genclone-example}
 library(poppr)
 data(monpop, package = "poppr")
-monpop_preview <- monpop[seq_len(12)]
 
-msnwidget(data = monpop_preview)
+msnwidget(data = monpop)
 ```
 
 To use Bruvo distance, provide a repeat length for every locus. The values
@@ -260,16 +262,17 @@ monpop_replen <- c(
   SEP = 4, SEQ = 2, SER = 4
 )
 msnwidget(data = msn_genclone(
-  monpop_preview,
+  monpop,
   method = "bruvo",
   replen = monpop_replen
 ))
 ```
 
 `monpop` is a microsatellite dataset for *Monilinia fructicola* from
-Everhart & Scherm (2015), distributed by `poppr`. The preview is only 12
-isolates so the example remains responsive. For general input class behavior,
-the wrapper accepts `ape::DNAbin`, base `dist`, and numeric matrices as well.
+Everhart & Scherm (2015), distributed by `poppr`; the examples use the complete
+dataset of 694 isolates. The resulting networks are larger than the synthetic
+examples above. For general input class behavior, the wrapper also accepts
+`ape::DNAbin`, base `dist`, and numeric matrices.
 
 Reference: SE Everhart and H Scherm (2015). Fine-scale genetic structure of
 *Monilinia fructicola* during brown rot epidemics within individual peach tree
@@ -295,6 +298,16 @@ Count and proportion modes are different measures; count mode does not merely
 change a label. For FASTA inputs, counts represent differing called bases.
 Consult the [JavaScript repository](https://github.com/grunwaldlab/msnwidget)
 for detailed scientific conventions and the current control descriptions.
+
+The widget's **Advanced** tab provides repulsion strength (`0–500`, default
+`180`) and maximum repulsion range (default **Unlimited**; the slider's
+rightmost stop means Unlimited, and finite stops select `100–1000` layout
+units). **Refresh layout** creates a new arrangement of the current view
+without rebuilding the network. These visual layout settings are remembered
+independently for each selectable dataset while the widget is open. They do
+not change genetic distances, edge weights, or which samples/edges belong to
+the network. Finite range is measured in layout units rather than genetic-
+distance units or guaranteed screen pixels.
 
 Because the widget uses bundled JavaScript and CSS dependencies, it can be
 included in HTML reports and saved with `htmlwidgets::saveWidget()`:

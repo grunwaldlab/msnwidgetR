@@ -13,31 +13,52 @@ Install the development version from GitHub:
     install.packages("remotes")
     remotes::install_github("grunwaldlab/msnwidgetR")
 
-## Quick start
+## Explore a published dataset
 
-Create an interactive network from a small synthetic alignment:
+The first example uses 94 *Phytophthora rubi* isolates and 615 variant
+sites from the genotyping-by-sequencing (GBS) study by Tabima et
+al. (2018). Samples are colored by state.
 
     library(msnwidgetR)
 
-    fasta <- paste(c(
-      ">sample_a", "ACGTACGT",
-      ">sample_b", "ACGTTCGT",
-      ">sample_c", "TCGTTCGT",
-      ">sample_d", "TCGTACGT"
-    ), collapse = "\n")
+    prubi_vcf <- system.file(
+      "extdata", "prubi_gbs.vcf.gz", package = "msnwidgetR"
+    )
+    prubi_metadata <- read.delim(
+      system.file("extdata", "population_data.gbs.txt", package = "msnwidgetR"),
+      check.names = FALSE,
+      stringsAsFactors = FALSE
+    )
+    prubi_metadata$color_by <- "State"
 
-    metadata <- data.frame(
-      id = c("sample_a", "sample_b", "sample_c", "sample_d"),
-      population = c("North", "North", "South", "South")
+    msnwidget(
+      data = prubi_vcf,
+      metadata = prubi_metadata,
+      options = list(
+        distanceCutoff = 10,
+        colorBy = "State",
+        measure = list(
+          mode = "count",
+          title = "Different genotype calls",
+          unit = "genotype calls"
+        )
+      )
     )
 
-    msnwidget(data = msn_fasta(fasta), metadata = metadata)
+<img src="man/figures/index-unnamed-chunk-2-1.png" alt="Phytophthora rubi GBS minimum spanning network, colored by state" width="100%" />
 
-<img src="man/figures/index-unnamed-chunk-2-1.png" alt="Example output of the msnwidgetR interactive network widget"  />
+Tabima, J. F., Coffey, M. D., Zasada, I. A., & Grünwald, N. J. (2018).
+Populations of *Phytophthora rubi* show little differentiation and high
+rates of migration among states in the western United States. *Molecular
+Plant-Microbe Interactions*, 31, 614–622.
+[doi:10.1094/MPMI-10-17-0258-R](https://doi.org/10.1094/MPMI-10-17-0258-R).
 
-This example uses synthetic data for illustration. It does not imply
-transmission, ancestry, or epidemiological relationships among real
-samples.
+This view uses all 615 VCF records and the widget’s genotype-call
+distance; it does not reproduce the paper’s network based on
+`poppr::bitwise.dist`, which filters seven non-biallelic variants and
+includes tied edges. Edge weights count differing genotype calls, not
+mutations or allele-dosage distances. The source files and checksums are
+documented in `inst/extdata/README-prubi-gbs.md`.
 
 [**Getting started: inputs, metadata, and
 options**](articles/getting_started.html)
